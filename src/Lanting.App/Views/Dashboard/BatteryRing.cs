@@ -4,13 +4,14 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
+using static Lanting.App.Views.Dashboard.DashboardStyle;
 
 namespace Lanting.App.Views.Dashboard;
 
 internal sealed class BatteryRing
 {
     private const double Diameter = 18;
-    private const double StrokeWidth = 3;
+    private const double StrokeWidth = 2.5;
     private const double Center = Diameter / 2;
     private const double Radius = (Diameter - StrokeWidth) / 2;
 
@@ -19,6 +20,8 @@ internal sealed class BatteryRing
         Size = new Size(Radius, Radius),
         SweepDirection = SweepDirection.Clockwise,
     };
+
+    private readonly Polygon _bolt;
 
     public BatteryRing(Brush brush)
     {
@@ -47,6 +50,14 @@ internal sealed class BatteryRing
             StrokeEndLineCap = PenLineCap.Round,
         };
 
+        _bolt = Bolt(brush);
+        _bolt.Width = 6;
+        _bolt.Height = 9;
+        _bolt.Stretch = Stretch.Uniform;
+        _bolt.HorizontalAlignment = HorizontalAlignment.Center;
+        _bolt.VerticalAlignment = VerticalAlignment.Center;
+        _bolt.Visibility = Visibility.Collapsed;
+
         Root = new Grid
         {
             Width = Diameter,
@@ -56,6 +67,7 @@ internal sealed class BatteryRing
             {
                 track,
                 progress,
+                _bolt,
             },
         };
         SetPercentage(0);
@@ -73,4 +85,7 @@ internal sealed class BatteryRing
             Center - (Radius * Math.Cos(angle))
         );
     }
+
+    public void SetPluggedIn(bool pluggedIn) =>
+    _bolt.Visibility = pluggedIn ? Visibility.Visible : Visibility.Collapsed;
 }

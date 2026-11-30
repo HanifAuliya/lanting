@@ -316,11 +316,13 @@ internal sealed class DashboardView
         }
 
         _batteryBrush.Color = BatteryColor(battery);
-        _batteryBolt.Visibility = battery.PluggedIn ? Visibility.Visible : Visibility.Collapsed;
-
         var useRing = _batteryIconStyle == BatteryIconStyle.Ring;
         _batteryRing.Root.Visibility = useRing ? Visibility.Visible : Visibility.Collapsed;
         _batteryIcon.Visibility = useRing ? Visibility.Collapsed : Visibility.Visible;
+
+        // Cincin punya petir sendiri di tengahnya.
+        _batteryBolt.Visibility = battery.PluggedIn && !useRing ? Visibility.Visible : Visibility.Collapsed;
+        _batteryRing.SetPluggedIn(battery.PluggedIn);
 
         _batteryRing.SetPercentage(battery.Percentage);
         _batteryIcon.Glyph = BatteryGlyph(battery);
