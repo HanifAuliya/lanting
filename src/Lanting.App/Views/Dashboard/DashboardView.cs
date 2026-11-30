@@ -39,6 +39,9 @@ internal sealed class DashboardView
     private static readonly (Color Dark, Color Light) Green = (Color.FromArgb(255, 0x34, 0xD3, 0x99), Color.FromArgb(255, 0x04, 0x78, 0x57));
     private readonly SolidColorBrush _batteryBrush = new();
     private readonly Polygon _batteryBolt;
+    private readonly BatteryRing _batteryRing;
+    private BatteryIconStyle _batteryIconStyle = BatteryIconStyle.Battery;
+    private bool _showBatteryPercent = true;
     private readonly List<Tab> _tabs = [];
     private Tab? _selected;
     private bool _onScreen;
@@ -120,14 +123,16 @@ internal sealed class DashboardView
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, -2, 0)
         };
-        _batteryIcon = Icon("", 16);
+        _batteryIcon = Icon("", 20);
         _batteryIcon.Foreground = _batteryBrush;
         _batteryIcon.VerticalAlignment = VerticalAlignment.Center;
+        _batteryRing = new BatteryRing(_batteryBrush);
         _batteryPercent = Text(theme.Primary, 12);
         _batteryPercent.VerticalAlignment = VerticalAlignment.Center;
         _batteryPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         _batteryPanel.Children.Add(_batteryBolt);
         _batteryPanel.Children.Add(_batteryIcon);
+        _batteryPanel.Children.Add(_batteryRing.Root);
         _batteryPanel.Children.Add(_batteryPercent);
 
         var settingsButton = RoundButton(theme, "\uE713", "Pengaturan", TabSize + 6, IconSize);
@@ -202,6 +207,13 @@ internal sealed class DashboardView
     }
 
     public void SetWeatherEnabled(bool enabled) => _weather.SetEnabled(enabled);
+
+    public void SetBatteryStyle(BatteryIconStyle style, bool showPercent)
+    {
+        _batteryIconStyle = style;
+        _showBatteryPercent = showPercent;
+        ShowBattery();
+    }
 
     private void Select(Tab tab, bool animate)
     {
@@ -317,8 +329,15 @@ internal sealed class DashboardView
 
         _batteryBrush.Color = BatteryColor(battery);
         _batteryBolt.Visibility = battery.PluggedIn ? Visibility.Visible : Visibility.Collapsed;
+
+        var useRing = _batteryIconStyle == BatteryIconStyle.Ring;
+        _batteryRing.Root.Visibility = useRing ? Visibility.Visible : Visibility.Collapsed;
+        _batteryIcon.Visibility = useRing ? Visibility.Collapsed : Visibility.Visible;
+
+        _batteryRing.SetPercentage(battery.Percentage);
         _batteryIcon.Glyph = BatteryGlyph(battery);
         _batteryPercent.Text = $"{battery.Percentage}%";
+        _batteryPercent.Visibility = _showBatteryPercent ? Visibility.Visible : Visibility.Collapsed;
         _batteryPanel.Visibility = Visibility.Visible;
     }
 
