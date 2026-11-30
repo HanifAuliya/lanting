@@ -188,6 +188,7 @@ public partial class App : Application
         services.AddSingleton<IIslandModule>(sp => sp.GetRequiredService<BatteryModule>());
         services.AddSingleton<IIslandView, BatteryView>();
         services.AddSingleton<InputDeviceWatcher>();
+        services.AddSingleton<LaptopBattery>();
 
         // Lokasi (kota pilihan atau dari alamat internet), dipakai cuaca dan jadwal sholat.
         services.AddSingleton(new HttpClient

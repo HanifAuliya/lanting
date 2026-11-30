@@ -9,6 +9,9 @@ using Lanting.Core.Weather;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+using Microsoft.UI.Xaml.Shapes;
 using static Lanting.App.Views.Dashboard.DashboardStyle;
 
 namespace Lanting.App.Views.Dashboard;
@@ -29,6 +32,13 @@ internal sealed class DashboardView
     private readonly MediaView _media;
     private readonly WeatherPage _weather;
     private readonly TextBlock _time;
+    private readonly LaptopBattery _laptopBattery;
+    private readonly StackPanel _batteryPanel;
+    private readonly FontIcon _batteryIcon;
+    private readonly TextBlock _batteryPercent;
+    private static readonly (Color Dark, Color Light) Green = (Color.FromArgb(255, 0x34, 0xD3, 0x99), Color.FromArgb(255, 0x04, 0x78, 0x57));
+    private readonly SolidColorBrush _batteryBrush = new();
+    private readonly Polygon _batteryBolt;
     private readonly List<Tab> _tabs = [];
     private Tab? _selected;
     private bool _onScreen;
@@ -41,11 +51,13 @@ internal sealed class DashboardView
         LocationService location,
         BatteryModule battery,
         InputDeviceWatcher inputs,
+        LaptopBattery laptopBattery,
         SettingsStore settings,
         ClockTicker clock,
         FaceController faces)
     {
         _theme = theme;
+        _laptopBattery = laptopBattery;
         _media = media;
         _weather = new WeatherPage(theme, weather);
         var prayerPage = new PrayerPage(theme, prayer, location, clock);
@@ -93,15 +105,49 @@ internal sealed class DashboardView
         corner.Children.Add(Face.Root);
         corner.Children.Add(_time);
 
+        _batteryBolt = new Polygon
+        {
+            Points = new PointCollection
+            {
+                new(5, 0),
+                new(0, 7),
+                new(3.5, 7),
+                new(2.5, 12),
+                new(8, 5),
+                new(4.5, 5),
+            },
+            Fill = _batteryBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, -2, 0)
+        };
+        _batteryIcon = Icon("", 16);
+        _batteryIcon.Foreground = _batteryBrush;
+        _batteryIcon.VerticalAlignment = VerticalAlignment.Center;
+        _batteryPercent = Text(theme.Primary, 12);
+        _batteryPercent.VerticalAlignment = VerticalAlignment.Center;
+        _batteryPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        _batteryPanel.Children.Add(_batteryBolt);
+        _batteryPanel.Children.Add(_batteryIcon);
+        _batteryPanel.Children.Add(_batteryPercent);
+
         var settingsButton = RoundButton(theme, "\uE713", "Pengaturan", TabSize + 6, IconSize);
-        settingsButton.HorizontalAlignment = HorizontalAlignment.Right;
         settingsButton.VerticalAlignment = VerticalAlignment.Center;
         settingsButton.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+        var right = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        right.Children.Add(_batteryPanel);
+        right.Children.Add(settingsButton);
 
         var header = new Grid { Width = PageWidth, Height = TabSize + 6 };
         header.Children.Add(corner);
         header.Children.Add(menu);
-        header.Children.Add(settingsButton);
+        header.Children.Add(right);
 
         var root = new StackPanel { Margin = new Thickness(0, 9, 0, 0), Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
         root.Children.Add(header);
@@ -114,6 +160,9 @@ internal sealed class DashboardView
         Select(_tabs.FirstOrDefault(t => t.Name.Equals(start, StringComparison.OrdinalIgnoreCase)) ?? _tabs[0], animate: false);
         ShowTime(DateTime.Now);
         clock.Tick += (_, now) => ShowTime(now);
+        ShowBattery();
+        laptopBattery.Changed += (_, _) => ShowBattery();
+        theme.Changed += (_, _) => ShowBattery();
     }
 
     /// <summary>Tombol ⚙️ diklik.</summary>
@@ -257,6 +306,42 @@ internal sealed class DashboardView
         _media.SetPageOnScreen(_onScreen && ReferenceEquals(_selected?.Page, _media.Page));
 
     private void ShowTime(DateTime now) => _time.Text = ClockTicker.Time(now);
+
+    private void ShowBattery()
+    {
+        if (_laptopBattery.Current is not {} battery)
+        {
+            _batteryPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _batteryBrush.Color = BatteryColor(battery);
+        _batteryBolt.Visibility = battery.PluggedIn ? Visibility.Visible : Visibility.Collapsed;
+        _batteryIcon.Glyph = BatteryGlyph(battery);
+        _batteryPercent.Text = $"{battery.Percentage}%";
+        _batteryPanel.Visibility = Visibility.Visible;
+    }
+
+    private Color BatteryColor(LaptopBatteryState battery)
+    {
+        if (battery.PluggedIn)
+        {
+            return _theme.IsDark ? Green.Dark : Green.Light;
+        }
+
+        return battery.Percentage switch
+        {
+            <= 10 => _theme.IsDark ? BatteryView.Red.Dark : BatteryView.Red.Light,
+            <= 20 => _theme.IsDark ? BatteryView.Amber.Dark : BatteryView.Amber.Light,
+            _ => _theme.Primary.Color,
+        };
+    }
+
+    private static string BatteryGlyph(LaptopBatteryState battery)
+    {
+        var level = (int)Math.Round(battery.Percentage / 10.0);
+        return char.ConvertFromUtf32(level == 10 ? 0xE83F : 0xE850 + level);
+    }
 
     private sealed class Tab(string name, string glyph, FrameworkElement page, Action? refresh = null)
     {

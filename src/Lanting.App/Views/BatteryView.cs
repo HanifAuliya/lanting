@@ -15,8 +15,8 @@ namespace Lanting.App.Views;
 internal sealed class BatteryView : IIslandView
 {
     // Kuning dan merah: versi terang untuk latar gelap, versi gelap untuk latar terang.
-    private static readonly (Color Dark, Color Light) Amber = (Color.FromArgb(255, 0xFB, 0xBF, 0x24), Color.FromArgb(255, 0xB4, 0x53, 0x09));
-    private static readonly (Color Dark, Color Light) Red = (Color.FromArgb(255, 0xF8, 0x71, 0x71), Color.FromArgb(255, 0xDC, 0x26, 0x26));
+    internal static readonly (Color Dark, Color Light) Amber = (Color.FromArgb(255, 0xFB, 0xBF, 0x24), Color.FromArgb(255, 0xB4, 0x53, 0x09));
+    internal static readonly (Color Dark, Color Light) Red = (Color.FromArgb(255, 0xF8, 0x71, 0x71), Color.FromArgb(255, 0xDC, 0x26, 0x26));
 
     private readonly IslandTheme _theme;
     private readonly FontIcon _compactDevice = Icon(14);
