@@ -108,21 +108,9 @@ internal sealed class DashboardView
         corner.Children.Add(Face.Root);
         corner.Children.Add(_time);
 
-        _batteryBolt = new Polygon
-        {
-            Points = new PointCollection
-            {
-                new(5, 0),
-                new(0, 7),
-                new(3.5, 7),
-                new(2.5, 12),
-                new(8, 5),
-                new(4.5, 5),
-            },
-            Fill = _batteryBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, -2, 0)
-        };
+        _batteryBolt = Bolt(_batteryBrush);
+        _batteryBolt.VerticalAlignment = VerticalAlignment.Center;
+        _batteryBolt.Margin = new Thickness(0, 0, -2, 0);
         _batteryIcon = Icon("", 20);
         _batteryIcon.Foreground = _batteryBrush;
         _batteryIcon.VerticalAlignment = VerticalAlignment.Center;
