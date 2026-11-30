@@ -1,6 +1,5 @@
 using Lanting.App.Battery;
 using Lanting.Core.Battery;
-using Lanting.Core.Face;
 using Lanting.Core.Island;
 using Lanting.Core.Location;
 using Lanting.Core.Prayer;
@@ -56,8 +55,7 @@ internal sealed class DashboardView
         InputDeviceWatcher inputs,
         LaptopBattery laptopBattery,
         SettingsStore settings,
-        ClockTicker clock,
-        FaceController faces)
+        ClockTicker clock)
     {
         _theme = theme;
         _laptopBattery = laptopBattery;
@@ -97,16 +95,8 @@ internal sealed class DashboardView
 
         _time = Text(theme.Primary, 15, bold: true);
         _time.VerticalAlignment = VerticalAlignment.Center;
-
-        // Wajah kecil di samping jam; matanya mengikuti kursor saat memilih menu.
-        Face = new FaceView(theme);
-        Face.Root.VerticalAlignment = VerticalAlignment.Center;
-        Face.SetExpression(faces.Current);
-        var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        faces.Changed += (_, expression) => dispatcher.TryEnqueue(() => Face.SetExpression(expression));
-        var corner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        corner.Children.Add(Face.Root);
-        corner.Children.Add(_time);
+        _time.HorizontalAlignment = HorizontalAlignment.Left;
+        _time.Margin = new Thickness(12, 0, 0, 0);
 
         _batteryBolt = Bolt(_batteryBrush);
         _batteryBolt.VerticalAlignment = VerticalAlignment.Center;
@@ -138,7 +128,7 @@ internal sealed class DashboardView
         right.Children.Add(settingsButton);
 
         var header = new Grid { Width = PageWidth, Height = TabSize + 6 };
-        header.Children.Add(corner);
+        header.Children.Add(_time);
         header.Children.Add(menu);
         header.Children.Add(right);
 
@@ -162,9 +152,6 @@ internal sealed class DashboardView
     public event EventHandler? SettingsRequested;
 
     public FrameworkElement Root { get; }
-
-    /// <summary>Wajah kecil di pojok kiri atas dashboard.</summary>
-    public FaceView Face { get; }
 
     /// <summary>Dashboard baru saja dibuka: baca ulang halaman yang tidak punya event (cuaca, sholat, perangkat).</summary>
     public void OnOpened()
@@ -190,7 +177,6 @@ internal sealed class DashboardView
     public void SetOnScreen(bool onScreen)
     {
         _onScreen = onScreen;
-        Face.SetOnScreen(onScreen);
         UpdateMediaOnScreen();
     }
 
