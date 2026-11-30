@@ -31,6 +31,7 @@ internal sealed class DashboardView
     private readonly MediaView _media;
     private readonly WeatherPage _weather;
     private readonly TextBlock _time;
+    private readonly TextBlock _date;
     private readonly LaptopBattery _laptopBattery;
     private readonly StackPanel _batteryPanel;
     private readonly FontIcon _batteryIcon;
@@ -95,8 +96,18 @@ internal sealed class DashboardView
 
         _time = Text(theme.Primary, 15, bold: true);
         _time.VerticalAlignment = VerticalAlignment.Center;
-        _time.HorizontalAlignment = HorizontalAlignment.Left;
-        _time.Margin = new Thickness(12, 0, 0, 0);
+        _date = Text(theme.Secondary, 12);
+        _date.VerticalAlignment = VerticalAlignment.Center;
+        var left = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+        };
+        left.Children.Add(_time);
+        left.Children.Add(_date);
 
         _batteryBolt = Bolt(_batteryBrush);
         _batteryBolt.VerticalAlignment = VerticalAlignment.Center;
@@ -128,7 +139,7 @@ internal sealed class DashboardView
         right.Children.Add(settingsButton);
 
         var header = new Grid { Width = PageWidth, Height = TabSize + 6 };
-        header.Children.Add(_time);
+        header.Children.Add(left);
         header.Children.Add(menu);
         header.Children.Add(right);
 
@@ -291,7 +302,11 @@ internal sealed class DashboardView
     private void UpdateMediaOnScreen() =>
         _media.SetPageOnScreen(_onScreen && ReferenceEquals(_selected?.Page, _media.Page));
 
-    private void ShowTime(DateTime now) => _time.Text = ClockTicker.Time(now);
+    private void ShowTime(DateTime now)
+    {
+        _time.Text = ClockTicker.Time(now);
+        _date.Text = ClockTicker.ShortDate(now);
+    }
 
     private void ShowBattery()
     {
