@@ -1,335 +1,235 @@
 using System.Diagnostics;
 using Lanting.App.Shell;
+using Lanting.App.Views;
+using Lanting.App.Views.Settings;
 using Lanting.Core.Location;
 using Lanting.Core.Settings;
-using Microsoft.UI.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
+using Microsoft.UI.Xaml.Media.Imaging;
 using WinUIEx;
+using static Lanting.App.Views.Settings.SettingsStyle;
 
 namespace Lanting.App;
 
 /// <summary>
-/// Jendela Pengaturan. Seperti <see cref="IslandWindow"/>, tampilannya dibangun lewat kode (bukan XAML).
-/// Setiap perubahan langsung disimpan dan langsung berlaku; tidak ada tombol "Simpan".
+/// Jendela Pengaturan: title bar, menu samping dengan pencarian, dan halaman yang sedang dibuka.
+/// Seperti <see cref="IslandWindow"/>, tampilannya dibangun lewat kode (bukan XAML).
+/// Isi halamannya ada di <see cref="SettingsPages"/>.
 /// </summary>
 internal sealed partial class SettingsWindow : Window
 {
-    // Warna kartu Fluent (CardBackgroundFillColorDefault / CardStrokeColorDefault) untuk tema gelap dan terang.
-    // Sengaja ditulis sendiri: di build Release, Application.Current.Resources["CardBackground..."] tidak ketemu
-    // dan membuat aplikasi crash saat Pengaturan dibuka (build Debug tidak terkena).
-    private static readonly Color CardDark = Color.FromArgb(0x0D, 0xFF, 0xFF, 0xFF);
-    private static readonly Color CardLight = Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF);
-    private static readonly Color CardStrokeDark = Color.FromArgb(0x19, 0x00, 0x00, 0x00);
-    private static readonly Color CardStrokeLight = Color.FromArgb(0x0F, 0x00, 0x00, 0x00);
+    private const double TitleBarHeight = 48;
+    private const int MaxResults = 8;
 
-    // Urutannya sama dengan IslandMode.
-    private static readonly string[] ModeNames = ["Notch (menempel di atas)", "Dynamic (melayang)"];
+    private readonly SettingsPreviews _previews;
+    private readonly SettingsPages _pages;
+    private readonly ScrollViewer _pageHost = new();
+    private readonly NavigationView _navigation;
 
-    // Urutannya sama dengan IslandBackground.
-    private static readonly string[] BackgroundNames = ["Transparan", "Solid", "Hitam pekat"];
-
-    // Urutannya sama dengan BatteryIconStyle.
-    private static readonly string[] BatteryIconNames = ["Baterai", "Cincin"];
-
-    private readonly SettingsStore _store;
-    private readonly LocationService _location;
-    private CancellationTokenSource? _search;
-
-    public SettingsWindow(SettingsStore store, LocationService location)
+    public SettingsWindow(IServiceProvider services, SettingsStore store, LocationService location, IslandTheme theme)
     {
-        _store = store;
-        _location = location;
+        _previews = ActivatorUtilities.CreateInstance<SettingsPreviews>(services);
+        _pages = new SettingsPages(store, location, _previews, theme.EyeColorOnDark);
+
         Title = "Pengaturan Lanting";
-        SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "lanting.ico"));
-        this.SetWindowSize(520, 640);
+        this.SetWindowSize(1000, 720);
+        var manager = WindowManager.Get(this);
+        manager.MinWidth = 780;
+        manager.MinHeight = 480;
         this.CenterOnScreen();
-        Content = BuildContent(store.Current);
+
+        var titleBar = BuildTitleBar();
+        _navigation = BuildNavigation();
+        var root = new Grid { RequestedTheme = ElementTheme.Dark, Background = Brush(Sidebar) };
+        Apply(root.Resources);
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TitleBarHeight) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.Children.Add(titleBar);
+        Grid.SetRow(_navigation, 1);
+        root.Children.Add(_navigation);
+        Content = root;
+
+        // Tanpa ini, WinUI menaruh kursor di kotak pencarian setiap kali jendela dibuka.
+        // Pointer (bukan Programmatic) supaya menu tidak diberi kotak fokus putih sebelum keyboard dipakai.
+        root.Loaded += (_, _) => (_navigation.SelectedItem as Control)?.Focus(FocusState.Pointer);
+
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(titleBar);
+        AppWindow.TitleBar.PreferredTheme = TitleBarTheme.Dark;
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        AppWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
+        AppWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        Closed += OnClosed;
     }
 
-    private ScrollViewer BuildContent(LantingSettings settings)
+    private void OnClosed(object sender, WindowEventArgs args)
     {
-        var page = new StackPanel { Margin = new Thickness(28, 24, 28, 28), Spacing = 4, MaxWidth = 640 };
-        page.Children.Add(new TextBlock { Text = "Pengaturan", FontSize = 28, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        _pages.Dispose();
+        _previews.Dispose();
+    }
 
-        page.Children.Add(Section("Island"));
-
-        var mode = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var name in ModeNames)
+    // Ikon dan judul di kiri. Tombol jendela di kanan digambar Windows.
+    private Grid BuildTitleBar()
+    {
+        var name = new StackPanel
         {
-            mode.Items.Add(name);
-        }
-
-        mode.SelectedIndex = (int)settings.Mode;
-        mode.SelectionChanged += (_, _) =>
-        {
-            if (mode.SelectedIndex >= 0)
-            {
-                var chosen = (IslandMode)mode.SelectedIndex;
-                _store.Update(s => s with { Mode = chosen });
-            }
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Margin = new Thickness(16, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        page.Children.Add(Row("Bentuk island", "Notch menyatu dengan tepi atas layar. Dynamic melayang sedikit di bawahnya, seperti di iPhone.", mode));
-
-        var background = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var name in BackgroundNames)
+        name.Children.Add(new Image
         {
-            background.Items.Add(name);
-        }
-
-        background.SelectedIndex = (int)settings.Background;
-        background.SelectionChanged += (_, _) =>
-        {
-            if (background.SelectedIndex >= 0)
-            {
-                var chosen = (IslandBackground)background.SelectedIndex;
-                _store.Update(s => s with { Background = chosen });
-            }
-        };
-        page.Children.Add(Row("Latar island", "Terang atau gelap mengikuti tema Windows (Setelan > Personalisasi > Warna).", background));
-
-        page.Children.Add(Toggle(
-            "Wajah",
-            "Saat tidak ada lagu, pil kecil bergantian menampilkan mata dan jam. Matanya berekspresi: berkedip, mengikuti kursor, ngantuk, cemas saat baterai lemah.",
-            settings.ShowFace,
-            on => _store.Update(s => s with { ShowFace = on })));
-        page.Children.Add(Toggle(
-            "Tampilkan pil saat tidak ada lagu",
-            "Pil kecil berisi jam tetap ada di atas layar walau tidak ada yang diputar.",
-            settings.ShowWhenIdle,
-            on => _store.Update(s => s with { ShowWhenIdle = on })));
-        page.Children.Add(Toggle(
-            "Sembunyikan saat layar penuh",
-            "Island hilang selama game, video, atau presentasi layar penuh.",
-            settings.HideInFullscreen,
-            on => _store.Update(s => s with { HideInFullscreen = on })));
-
-        page.Children.Add(Section("Musik"));
-        page.Children.Add(Toggle(
-            "Tampilkan lirik",
-            "Lirik dari lrclib.net. Judul dan artis lagu dikirim ke sana untuk dicari.",
-            settings.ShowLyrics,
-            on => _store.Update(s => s with { ShowLyrics = on })));
-        page.Children.Add(Toggle(
-            "Visualizer bergerak",
-            "Bar kecil yang bergerak saat lagu diputar. Memakai sedikit CPU (sekitar 0,5%).",
-            settings.ShowVisualizer,
-            on => _store.Update(s => s with { ShowVisualizer = on })));
-
-        page.Children.Add(Section("Dashboard"));
-        page.Children.Add(Toggle(
-            "Tampilkan cuaca",
-            "Cuaca dari Open-Meteo untuk kota di bawah. Diperbarui paling sering 30 menit sekali.",
-            settings.ShowWeather,
-            on => _store.Update(s => s with { ShowWeather = on })));
-
-        var batteryIcon = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var name in BatteryIconNames)
-        {
-            batteryIcon.Items.Add(name);
-        }
-
-        batteryIcon.SelectedIndex = (int)settings.BatteryIcon;
-        batteryIcon.SelectionChanged += (_, _) =>
-        {
-            if (batteryIcon.SelectedIndex >= 0)
-            {
-                var chosen = (BatteryIconStyle)batteryIcon.SelectedIndex;
-                _store.Update(s => s with { BatteryIcon = chosen });
-            }
-        };
-        page.Children.Add(Row("Bentuk ikon baterai", "Ikon baterai laptop di dashboard. Tidak tampil di PC tanpa baterai.", batteryIcon));
-        page.Children.Add(Toggle(
-            "Tampilkan persen baterai",
-            "Angka persen di samping ikon baterai laptop.",
-            settings.ShowBatteryPercent,
-            on => _store.Update(s => s with { ShowBatteryPercent = on })));
-
-        page.Children.Add(Section("Sholat dan lokasi"));
-        page.Children.Add(CityRow(settings));
-        page.Children.Add(Toggle(
-            "Notifikasi waktu sholat",
-            "Island menampilkan \"Waktunya Dzuhur\" dan seterusnya saat masuk waktu sholat. Jadwal dihitung di laptop dengan kriteria Kemenag.",
-            settings.PrayerNotifications,
-            on => _store.Update(s => s with { PrayerNotifications = on })));
-
-        page.Children.Add(Section("Notifikasi pesan"));
-        page.Children.Add(Toggle(
-            "WhatsApp",
-            "Pesan dari aplikasi WhatsApp dan WhatsApp Web (Chrome, Edge, dll.) tampil di island. Klik untuk membukanya.",
-            settings.WhatsAppNotifications,
-            on => _store.Update(s => s with { WhatsAppNotifications = on })));
-        page.Children.Add(Toggle(
-            "Discord",
-            "Pesan dari aplikasi Discord dan Discord di browser tampil di island.",
-            settings.DiscordNotifications,
-            on => _store.Update(s => s with { DiscordNotifications = on })));
-
-        page.Children.Add(Section("Baterai perangkat"));
-        page.Children.Add(Toggle(
-            "Baterai lemah dan hampir habis",
-            "Untuk perangkat yang melaporkan baterai ke Windows (biasanya Bluetooth). Banyak dongle 2.4 GHz tidak melaporkannya.",
-            settings.BatteryNotifications,
-            on => _store.Update(s => s with { BatteryNotifications = on })));
-        page.Children.Add(Toggle(
-            "Tersambung dan terputus",
-            "Pemberitahuan singkat saat perangkat Bluetooth tersambung atau terputus.",
-            settings.ConnectionNotifications,
-            on => _store.Update(s => s with { ConnectionNotifications = on })));
-
-        var threshold = new ComboBox { MinWidth = 100, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var percent in LantingSettings.LowBatteryChoices)
-        {
-            threshold.Items.Add($"{percent}%");
-        }
-
-        threshold.SelectedIndex = Math.Max(0, LantingSettings.LowBatteryChoices.ToList().IndexOf(settings.LowBatteryPercent));
-        threshold.SelectionChanged += (_, _) =>
-        {
-            if (threshold.SelectedIndex >= 0)
-            {
-                var percent = LantingSettings.LowBatteryChoices[threshold.SelectedIndex];
-                _store.Update(s => s with { LowBatteryPercent = percent });
-            }
-        };
-        page.Children.Add(Row("Peringatan baterai lemah", "Beri tahu saat baterai turun ke angka ini.", threshold));
-
-        page.Children.Add(Section("Umum"));
-        page.Children.Add(Toggle(
-            "Mulai bersama Windows",
-            "Lanting langsung berjalan setelah login.",
-            AutoStart.IsEnabled,
-            AutoStart.Set));
-
-        var version = typeof(App).Assembly.GetName().Version?.ToString(3);
-        var footer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 24, 0, 0) };
-        footer.Children.Add(new TextBlock { Text = $"Lanting {version}", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
-        footer.Children.Add(new HyperlinkButton { Content = "GitHub", NavigateUri = new Uri("https://github.com/HanifAuliya/lanting") });
-        var openLog = new HyperlinkButton { Content = "Buka folder log" };
-        openLog.Click += (_, _) => Process.Start(new ProcessStartInfo
-        {
-            FileName = Path.GetDirectoryName(StartupLog.FilePath)!,
-            UseShellExecute = true,
+            Width = 20,
+            Height = 20,
+            Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "lanting.ico"))),
         });
-        footer.Children.Add(openLog);
-        page.Children.Add(footer);
+        name.Children.Add(Line(Title, 12));
 
-        return new ScrollViewer { Content = page };
+        return new Grid { Background = Brush(Sidebar), Children = { name } };
     }
 
-    /// <summary>
-    /// Kota untuk cuaca dan jadwal sholat: ketik nama kota lalu pilih dari daftar, atau kembali ke otomatis.
-    /// Pencarian menunggu sebentar setelah berhenti mengetik supaya tidak mengirim permintaan tiap huruf.
-    /// </summary>
-    private Border CityRow(LantingSettings settings)
+    private NavigationView BuildNavigation()
     {
-        var description = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
-        void ShowChoice(GeoLocation? city) => description.Text = city is null
-            ? $"Otomatis dari alamat internet{(_location.Current is { } auto ? $" (sekarang: {auto.Place})" : string.Empty)}."
-            : $"Dipilih: {city.Place}.";
-        ShowChoice(settings.City);
+        var navigation = new NavigationView
+        {
+            PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+            OpenPaneLength = 240,
+            IsPaneToggleButtonVisible = false,
+            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+            IsSettingsVisible = false,
+            IsTitleBarAutoPaddingEnabled = false,
+            AutoSuggestBox = BuildSearch(),
+            PaneFooter = BuildFooter(),
+            Content = _pageHost,
+        };
+        foreach (var page in _pages.All)
+        {
+            navigation.MenuItems.Add(new NavigationViewItem { Content = page.Title, Icon = new FontIcon { Glyph = page.Glyph } });
+        }
 
-        var results = new List<GeoLocation>();
-        var box = new AutoSuggestBox { PlaceholderText = "Cari kota...", Width = 200, QueryIcon = new SymbolIcon(Symbol.Find) };
-        box.TextChanged += async (sender, args) =>
+        navigation.SelectionChanged += (_, args) =>
+        {
+            var index = navigation.MenuItems.IndexOf(args.SelectedItem);
+            if (index >= 0)
+            {
+                ShowPage(_pages.All[index]);
+            }
+        };
+        navigation.SelectedItem = navigation.MenuItems[0];
+        return navigation;
+    }
+
+    private void ShowPage(SettingsPage page)
+    {
+        page.Refresh?.Invoke();
+        _pageHost.Content = page.Root;
+        _pageHost.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private AutoSuggestBox BuildSearch()
+    {
+        var found = new Dictionary<string, (int Page, SettingsRow Row)>();
+        var box = new AutoSuggestBox
+        {
+            PlaceholderText = "Cari pengaturan...",
+            QueryIcon = new SymbolIcon(Symbol.Find),
+            UpdateTextOnSelect = false,
+        };
+        AutomationProperties.SetName(box, "Cari pengaturan");
+
+        box.TextChanged += (sender, args) =>
         {
             if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
             {
                 return;
             }
 
-            _search?.Cancel();
-            var search = _search = new CancellationTokenSource();
-            try
+            found.Clear();
+            var query = sender.Text.Trim();
+            if (query.Length == 0)
             {
-                await Task.Delay(400, search.Token);
-                var found = await _location.SearchAsync(sender.Text, search.Token);
-                results.Clear();
-                results.AddRange(found);
-                sender.ItemsSource = found.Count > 0 ? found.Select(c => c.Place).ToList() : ["Kota tidak ditemukan"];
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception ex)
-            {
-                StartupLog.Write($"Cari kota gagal: {ex.Message}");
-                sender.ItemsSource = new[] { "Gagal mencari (cek internet)" };
-            }
-        };
-        box.SuggestionChosen += (sender, args) =>
-        {
-            var city = results.FirstOrDefault(c => c.Place == args.SelectedItem as string);
-            if (city is null)
-            {
+                sender.ItemsSource = null;
                 return;
             }
 
-            _store.Update(s => s with { City = city });
-            ShowChoice(city);
-            sender.Text = string.Empty;
+            foreach (var result in Search(query))
+            {
+                found[$"{result.Row.Title} ({_pages.All[result.Page].Title})"] = result;
+            }
+
+            sender.ItemsSource = found.Count > 0 ? found.Keys.ToList() : ["Tidak ditemukan"];
         };
 
-        var automatic = new Button { Content = "Otomatis" };
-        automatic.Click += (_, _) =>
+        // Dipicu saat hasil diklik maupun saat Enter ditekan. Enter tanpa memilih membuka hasil pertama.
+        box.QuerySubmitted += (sender, args) =>
         {
-            _store.Update(s => s with { City = null });
-            ShowChoice(null);
+            var key = args.ChosenSuggestion as string ?? found.Keys.FirstOrDefault();
+            if (key is not null && found.TryGetValue(key, out var result))
+            {
+                found.Clear();
+                sender.Text = string.Empty;
+                sender.ItemsSource = null;
+                Reveal(result.Page, result.Row);
+            }
         };
-
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        controls.Children.Add(box);
-        controls.Children.Add(automatic);
-        return Row("Kota", description, controls);
+        return box;
     }
 
-    private static TextBlock Section(string title) => new()
+    // Judul yang cocok didahulukan, lalu penjelasan dan nama halaman.
+    private IEnumerable<(int Page, SettingsRow Row)> Search(string query)
     {
-        Text = title,
-        FontSize = 14,
-        FontWeight = FontWeights.SemiBold,
-        Margin = new Thickness(0, 20, 0, 4),
-    };
-
-    private static Border Toggle(string title, string description, bool value, Action<bool> changed)
-    {
-        // Teks On/Off dikosongkan; judul baris sudah menjelaskan.
-        var toggle = new ToggleSwitch { IsOn = value, OnContent = string.Empty, OffContent = string.Empty, MinWidth = 0 };
-        toggle.Toggled += (_, _) => changed(toggle.IsOn);
-        return Row(title, description, toggle);
+        bool Matches(string text) => text.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        return _pages.All
+            .SelectMany((page, index) => page.Rows.Select(row => (Page: index, Row: row)))
+            .Where(r => Matches(r.Row.Title) || Matches(r.Row.Description) || Matches(_pages.All[r.Page].Title))
+            .OrderByDescending(r => Matches(r.Row.Title))
+            .Take(MaxResults);
     }
 
-    private static bool Dark => Application.Current.RequestedTheme == ApplicationTheme.Dark;
-
-    // Satu baris pengaturan: judul dan penjelasan di kiri, kontrol di kanan, dalam kartu.
-    private static Border Row(string title, string description, FrameworkElement control) =>
-        Row(title, new TextBlock { Text = description, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap }, control);
-
-    private static Border Row(string title, TextBlock description, FrameworkElement control)
+    /// <summary>Buka halaman, gulir ke pengaturan itu, lalu sorot sebentar supaya mudah ditemukan.</summary>
+    private void Reveal(int page, SettingsRow row)
     {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-        text.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(description);
+        _navigation.SelectedItem = _navigation.MenuItems[page];
+        row.Root.Background = Brush(TealTint);
 
-        var grid = new Grid { ColumnSpacing = 16 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(text);
-        control.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
+        // Tunggu halaman baru selesai ditata; sebelum itu posisinya belum diketahui.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => row.Root.StartBringIntoView());
 
-        return new Border
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1.5);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => row.Root.Background = null;
+        timer.Start();
+    }
+
+    private static StackPanel BuildFooter()
+    {
+        var version = typeof(App).Assembly.GetName().Version?.ToString(3);
+        var footer = new StackPanel { Margin = new Thickness(16, 8, 16, 12) };
+        footer.Children.Add(new Border { Height = 1, Background = Brush(Stroke), Margin = new Thickness(0, 0, 0, 12) });
+        footer.Children.Add(Text($"Lanting v{version}", 12, Subtext));
+
+        // Margin negatif: tombol link punya jarak bawaan, ini membuatnya sejajar dengan teks versi.
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-11, 0, 0, 0) };
+        links.Children.Add(new HyperlinkButton { Content = "GitHub", NavigateUri = new Uri("https://github.com/HanifAuliya/lanting") });
+        links.Children.Add(Line("•", 12, Subtext));
+        var openLog = new HyperlinkButton { Content = "Buka log" };
+        openLog.Click += (_, _) => Process.Start(new ProcessStartInfo
         {
-            Child = grid,
-            Padding = new Thickness(16, 12, 16, 12),
-            CornerRadius = new CornerRadius(6),
-            Background = new SolidColorBrush(Dark ? CardDark : CardLight),
-            BorderBrush = new SolidColorBrush(Dark ? CardStrokeDark : CardStrokeLight),
-            BorderThickness = new Thickness(1),
-        };
+            FileName = Path.GetDirectoryName(StartupLog.FilePath)!,
+            UseShellExecute = true,
+        });
+        links.Children.Add(openLog);
+        footer.Children.Add(links);
+        return footer;
     }
 }

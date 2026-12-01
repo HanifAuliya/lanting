@@ -77,6 +77,9 @@ internal sealed class IslandTheme
     /// </summary>
     public Color EyeColor { get; private set; }
 
+    /// <summary><see cref="EyeColor"/> untuk latar gelap, apa pun tema island-nya (jendela Pengaturan selalu gelap).</summary>
+    public Color EyeColorOnDark { get; private set; }
+
     /// <summary>Teks dan ikon di atas <see cref="Primary"/> (misalnya tombol putar yang terisi).</summary>
     public SolidColorBrush Inverse { get; } = new();
 
@@ -158,8 +161,9 @@ internal sealed class IslandTheme
         // Aksen Windows bisa terang atau gelap (misalnya biru tua), jadi warna teks di atasnya dipilih dari kecerahannya.
         OnAccent.Color = Luminance(accent) > 0.6 ? Colors.Black : Colors.White;
         Inverse.Color = dark ? Colors.Black : Colors.White;
+        EyeColorOnDark = Mix(_system.GetColorValue(UIColorType.AccentLight3), Colors.White, minLuminance: 0.6);
         EyeColor = dark
-            ? Mix(_system.GetColorValue(UIColorType.AccentLight3), Colors.White, minLuminance: 0.6)
+            ? EyeColorOnDark
             : Mix(_system.GetColorValue(UIColorType.AccentDark1), Colors.Black, maxLuminance: 0.45);
 
         Changed?.Invoke(this, EventArgs.Empty);

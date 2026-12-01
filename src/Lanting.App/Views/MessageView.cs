@@ -16,10 +16,10 @@ namespace Lanting.App.Views;
 /// </summary>
 internal sealed class MessageView : IIslandView
 {
-    private const string ChatGlyph = "\uE8BD";
+    internal const string ChatGlyph = "\uE8BD";
 
-    private static readonly Color WhatsAppGreen = Color.FromArgb(255, 0x25, 0xD3, 0x66);
-    private static readonly Color DiscordBlurple = Color.FromArgb(255, 0x58, 0x65, 0xF2);
+    internal static readonly Color WhatsAppGreen = Color.FromArgb(255, 0x25, 0xD3, 0x66);
+    internal static readonly Color DiscordBlurple = Color.FromArgb(255, 0x58, 0x65, 0xF2);
 
     private readonly SolidColorBrush _brand = new(WhatsAppGreen);
     private readonly TextBlock _compactText;

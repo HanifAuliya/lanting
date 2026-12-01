@@ -234,7 +234,7 @@ public partial class App : Application
 
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_services.GetRequiredService<SettingsStore>(), _services.GetRequiredService<LocationService>());
+            _settingsWindow = ActivatorUtilities.CreateInstance<SettingsWindow>(_services);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
