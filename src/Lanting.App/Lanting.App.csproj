@@ -16,6 +16,7 @@
     <UseWinUI>true</UseWinUI>
     <!-- Tanpa MSIX dulu: cukup build lalu jalankan Lanting.exe. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <!-- Hemat ukuran dan memori: hanya resource bahasa yang dipakai. -->
     <SatelliteResourceLanguages>en;id</SatelliteResourceLanguages>
