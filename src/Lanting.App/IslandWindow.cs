@@ -340,5 +340,7 @@ internal sealed partial class IslandWindow : Window
         _stateMachine.StateChanged -= OnStateChanged;
         _theme.Changed -= OnThemeChanged;
         _settleTimer.Stop();
+
+        _idle.SetCompactOnScreen(false);
     }
 }
