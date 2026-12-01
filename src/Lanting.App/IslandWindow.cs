@@ -283,9 +283,9 @@ internal sealed partial class IslandWindow : Window
         pill.Children.Add(compactHost);
         pill.Children.Add(notificationHost);
 
-        var settings = new MenuFlyoutItem { Text = "Pengaturan" };
+        var settings = new MenuFlyoutItem { Text = T("Pengaturan", "Settings") };
         settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
-        var exit = new MenuFlyoutItem { Text = "Keluar dari Lanting" };
+        var exit = new MenuFlyoutItem { Text = T("Keluar dari Lanting", "Exit Lanting") };
         exit.Click += OnExitClick;
         var menu = new MenuFlyout();
         menu.Items.Add(settings);

@@ -1,4 +1,5 @@
-﻿using Lanting.App.Battery;
+﻿using System.Diagnostics;
+using Lanting.App.Battery;
 using Lanting.App.Face;
 using Lanting.App.Messages;
 using Lanting.App.Media;
@@ -8,6 +9,7 @@ using Lanting.App.Views.Dashboard;
 using Lanting.Core.Battery;
 using Lanting.Core.Face;
 using Lanting.Core.Island;
+using Lanting.Core.Localization;
 using Lanting.Core.Location;
 using Lanting.Core.Lyrics;
 using Lanting.Core.Media;
@@ -44,12 +46,19 @@ public partial class App : Application
     {
         try
         {
+            // Bahasa harus dipilih sebelum ada teks yang tampil, termasuk pesan "sudah berjalan" di bawah.
+            var settings = new SettingsStore(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lanting", "settings.json"));
+            Lang.Current = settings.Current.Language;
+
             // Cukup satu island: kalau Lanting sudah jalan, beri tahu lalu keluar.
             _singleInstance = new Mutex(initiallyOwned: true, @"Local\Lanting.SingleInstance", out var isFirst);
             if (!isFirst)
             {
                 StartupLog.Write("Instance lain sudah berjalan, keluar.");
-                StartupLog.ShowMessage("Lanting sudah berjalan.\n\nKlik ikon Lanting di system tray, atau klik kanan pil di tengah atas layar, untuk pengaturan atau keluar.");
+                StartupLog.ShowMessage(T(
+                    "Lanting sudah berjalan.\n\nKlik ikon Lanting di system tray, atau klik kanan pil di tengah atas layar, untuk pengaturan atau keluar.",
+                    "Lanting is already running.\n\nClick the Lanting icon in the system tray, or right-click the pill at the top center of the screen, to open settings or exit."));
                 Exit();
                 return;
             }
@@ -59,7 +68,7 @@ public partial class App : Application
                 XamlDiagnostics.Run();
             }
 
-            _services = ConfigureServices();
+            _services = ConfigureServices(settings);
 
             var window = _services.GetRequiredService<IslandWindow>();
             window.ExitRequested += async (_, _) => await ShutdownAsync();
@@ -132,15 +141,14 @@ public partial class App : Application
         }
     }
 
-    private static ServiceProvider ConfigureServices()
+    private static ServiceProvider ConfigureServices(SettingsStore settings)
     {
         var services = new ServiceCollection();
 
         // Core
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new IslandOptions());
-        services.AddSingleton(new SettingsStore(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lanting", "settings.json")));
+        services.AddSingleton(settings);
         services.AddSingleton<IslandController>();
         services.AddSingleton<IIslandHost>(sp => sp.GetRequiredService<IslandController>());
         services.AddSingleton<IslandStateMachine>();
@@ -235,15 +243,28 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             _settingsWindow = ActivatorUtilities.CreateInstance<SettingsWindow>(_services);
+            _settingsWindow.RestartRequested += async (_, _) => await ShutdownAsync(restart: true);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
         _settingsWindow.Activate();
     }
 
-    private async Task ShutdownAsync()
+    private static void StartAgain()
     {
-        StartupLog.Write("Keluar.");
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!))?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write($"Gagal mulai ulang: {ex.Message}");
+        }
+    }
+
+    private async Task ShutdownAsync(bool restart = false)
+    {
+        StartupLog.Write(restart ? "Mulai ulang." : "Keluar.");
         _settingsWindow?.Close();
         _fullscreen?.Dispose();
         _fullscreen = null;
@@ -259,6 +280,12 @@ public partial class App : Application
 
         _singleInstance?.ReleaseMutex();
         _singleInstance?.Dispose();
+        if (restart)
+        {
+            // Setelah mutex dilepas, supaya yang baru tidak mengira Lanting masih berjalan.
+            StartAgain();
+        }
+
         Exit();
     }
 }

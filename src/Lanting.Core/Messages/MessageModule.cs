@@ -143,7 +143,7 @@ public sealed class MessageModule : IIslandModule
         }
 
         var sender = lines[0];
-        var text = lines.Count > 1 ? string.Join(" ", lines.Skip(1)) : "Pesan baru";
+        var text = lines.Count > 1 ? string.Join(" ", lines.Skip(1)) : T("Pesan baru", "New message");
         open ??= toast.AppUserModelId is { Length: > 0 } aumid ? $@"shell:AppsFolder\{aumid}" : chat == ChatApp.WhatsApp ? "whatsapp:" : "discord:";
         return new MessageNotice(chat, sender, text, open);
     }

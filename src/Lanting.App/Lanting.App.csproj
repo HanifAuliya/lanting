@@ -28,6 +28,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- T("Indonesia", "English") bisa dipakai di semua file. -->
+    <Using Include="Lanting.Core.Localization.Lang" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

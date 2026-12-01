@@ -11,14 +11,16 @@ internal static class ShapePicker
 {
     public static SettingsRow Create(IslandMode current, Color eyeColor, Action<IslandMode> changed)
     {
-        const string title = "Bentuk island";
-        const string description = "Notch menyatu dengan tepi atas layar. Dynamic melayang sedikit di bawahnya, seperti di iPhone.";
+        var title = T("Bentuk island", "Island shape");
+        var description = T(
+            "Notch menyatu dengan tepi atas layar. Dynamic melayang sedikit di bawahnya, seperti di iPhone.",
+            "Notch blends into the top edge of the screen. Dynamic floats slightly below it, like on iPhone.");
 
         var options = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 12, 0, 0) };
         options.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         options.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        options.Children.Add(Option("Notch (menempel)", IslandMode.Notch, current, eyeColor, changed));
-        var floating = Option("Dynamic (melayang)", IslandMode.Dynamic, current, eyeColor, changed);
+        options.Children.Add(Option(T("Notch (menempel)", "Notch (attached)"), IslandMode.Notch, current, eyeColor, changed));
+        var floating = Option(T("Dynamic (melayang)", "Dynamic (floating)"), IslandMode.Dynamic, current, eyeColor, changed);
         Grid.SetColumn(floating, 1);
         options.Children.Add(floating);
 

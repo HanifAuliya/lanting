@@ -126,7 +126,9 @@ internal sealed class PrayerPage
         _content = content;
 
         var emptyText = Text(theme.Secondary, 12);
-        emptyText.Text = "Lokasi belum diketahui. Sambungkan internet sebentar, atau pilih kota di Pengaturan > Sholat & Lokasi.";
+        emptyText.Text = T(
+            "Lokasi belum diketahui. Sambungkan internet sebentar, atau pilih kota di Pengaturan > Sholat & Lokasi.",
+            "Location unknown. Connect to the internet briefly, or choose a city in Settings > Prayer & Location.");
         emptyText.TextWrapping = TextWrapping.Wrap;
         emptyText.MaxLines = 2;
         emptyText.TextAlignment = TextAlignment.Center;
@@ -253,10 +255,10 @@ internal sealed class PrayerPage
         var minutes = (int)Math.Ceiling(left.TotalMinutes);
         return minutes switch
         {
-            <= 1 => "sebentar lagi",
-            < 60 => $"{minutes} menit lagi",
-            _ when minutes % 60 == 0 => $"{minutes / 60} jam lagi",
-            _ => $"{minutes / 60} jam {minutes % 60} menit lagi",
+            <= 1 => T("sebentar lagi", "soon"),
+            < 60 => T($"{minutes} menit lagi", $"in {minutes} min"),
+            _ when minutes % 60 == 0 => T($"{minutes / 60} jam lagi", $"in {minutes / 60} hr"),
+            _ => T($"{minutes / 60} jam {minutes % 60} menit lagi", $"in {minutes / 60} hr {minutes % 60} min"),
         };
     }
 

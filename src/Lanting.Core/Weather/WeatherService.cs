@@ -52,7 +52,7 @@ public sealed record HourlyWeather(DateTime Time, double TemperatureC, int Code,
     public WeatherKind Kind => WeatherCodes.Kind(Code);
 }
 
-/// <summary>Kode cuaca WMO yang dipakai Open-Meteo, diterjemahkan ke bahasa Indonesia.</summary>
+/// <summary>Kode cuaca WMO yang dipakai Open-Meteo, diterjemahkan ke bahasa yang sedang dipakai.</summary>
 public static class WeatherCodes
 {
     public static WeatherKind Kind(int code) => code switch
@@ -70,19 +70,19 @@ public static class WeatherCodes
 
     public static string Describe(int code) => code switch
     {
-        0 => "Cerah",
-        1 => "Cerah berawan",
-        2 => "Berawan sebagian",
-        3 => "Berawan",
-        45 or 48 => "Berkabut",
-        >= 51 and <= 57 => "Gerimis",
-        61 or 80 => "Hujan ringan",
-        63 or 81 => "Hujan",
-        65 or 82 => "Hujan lebat",
-        66 or 67 => "Hujan es",
-        >= 71 and <= 77 or 85 or 86 => "Salju",
-        >= 95 => "Badai petir",
-        _ => "Berawan",
+        0 => T("Cerah", "Clear"),
+        1 => T("Cerah berawan", "Mostly clear"),
+        2 => T("Berawan sebagian", "Partly cloudy"),
+        3 => T("Berawan", "Cloudy"),
+        45 or 48 => T("Berkabut", "Foggy"),
+        >= 51 and <= 57 => T("Gerimis", "Drizzle"),
+        61 or 80 => T("Hujan ringan", "Light rain"),
+        63 or 81 => T("Hujan", "Rain"),
+        65 or 82 => T("Hujan lebat", "Heavy rain"),
+        66 or 67 => T("Hujan es", "Freezing rain"),
+        >= 71 and <= 77 or 85 or 86 => T("Salju", "Snow"),
+        >= 95 => T("Badai petir", "Thunderstorm"),
+        _ => T("Berawan", "Cloudy"),
     };
 }
 

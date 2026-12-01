@@ -5,6 +5,10 @@
     <RootNamespace>Lanting.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- T("Indonesia", "English") bisa dipakai di semua file. -->
+    <Using Include="Lanting.Core.Localization.Lang" Static="true" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Lanting.Core.Tests" />
   </ItemGroup>
 </Project>

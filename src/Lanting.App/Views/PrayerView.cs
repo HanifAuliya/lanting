@@ -85,8 +85,8 @@ internal sealed class PrayerView : IIslandView
             return;
         }
 
-        _compactText.Text = $"Waktunya {notice.Time.Label}";
-        _title.Text = $"Waktunya {notice.Time.Label}";
+        _compactText.Text = T($"Waktunya {notice.Time.Label}", $"Time for {notice.Time.Label}");
+        _title.Text = T($"Waktunya {notice.Time.Label}", $"Time for {notice.Time.Label}");
         _detail.Text = notice.Place;
         _time.Text = ClockTicker.Time(notice.Time.Time);
         Motion.Pop(_title, _detail, _time);

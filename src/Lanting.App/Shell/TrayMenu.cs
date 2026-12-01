@@ -46,13 +46,13 @@ internal sealed class TrayMenu : IDisposable
 
     private void OnContextMenu(TrayIcon sender, TrayIconEventArgs e)
     {
-        var settings = new MenuFlyoutItem { Text = "Pengaturan" };
+        var settings = new MenuFlyoutItem { Text = T("Pengaturan", "Settings") };
         settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
-        var autoStart = new ToggleMenuFlyoutItem { Text = "Mulai bersama Windows", IsChecked = AutoStart.IsEnabled };
+        var autoStart = new ToggleMenuFlyoutItem { Text = T("Mulai bersama Windows", "Start with Windows"), IsChecked = AutoStart.IsEnabled };
         autoStart.Click += (_, _) => AutoStart.Set(autoStart.IsChecked);
 
-        var exit = new MenuFlyoutItem { Text = "Keluar" };
+        var exit = new MenuFlyoutItem { Text = T("Keluar", "Exit") };
         exit.Click += (_, _) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
         var menu = new MenuFlyout();
