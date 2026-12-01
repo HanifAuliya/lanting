@@ -21,7 +21,14 @@ namespace Lanting.App.Views;
 /// </summary>
 internal sealed class FaceView
 {
-    private const float EyeGap = 22;
+    // Mata biasa (DIP); dipakai juga oleh FaceIcon. EyeGap adalah jarak antara titik tengah kedua mata.
+    internal const float EyeGap = 22;
+    internal const float EyeWidth = 10;
+    internal const float EyeHeight = 14;
+    internal const float EyeRadius = 4;
+    internal const float GlowRadius = 9;
+    internal const float GlowOpacity = 0.85f;
+
     private const float Box = 24;
     private static readonly TimeSpan Morph = TimeSpan.FromMilliseconds(220);
     private static readonly Color Amber = Color.FromArgb(255, 0xF5, 0xB0, 0x0B);
@@ -72,9 +79,9 @@ internal sealed class FaceView
 
         // Cahaya lembut di sekitar mata, warnanya sama dengan mata.
         _glow = _compositor.CreateDropShadow();
-        _glow.BlurRadius = 9;
+        _glow.BlurRadius = GlowRadius;
         _glow.Offset = Vector3.Zero;
-        _glow.Opacity = 0.85f;
+        _glow.Opacity = GlowOpacity;
         _glow.Color = theme.EyeColor;
 
         // Bayangan mengikuti bentuk mata, bukan kotak lapisannya.
@@ -312,7 +319,7 @@ internal sealed class FaceView
         _glow.StartAnimation(nameof(DropShadow.Color), glow);
 
         // Di latar terang, cahaya gelap terlihat seperti noda; dibuat jauh lebih tipis.
-        _glow.Opacity = _theme.IsDark ? 0.85f : 0.25f;
+        _glow.Opacity = _theme.IsDark ? GlowOpacity : 0.25f;
         var animation = _compositor.CreateColorKeyFrameAnimation();
         animation.InsertKeyFrame(1f, color);
         animation.Duration = TimeSpan.FromMilliseconds(250);
@@ -403,8 +410,8 @@ internal sealed class FaceView
     /// <summary>Ukuran mata (DIP), kemiringan (derajat, sudut dalam naik), geser ke bawah, dan bentuk lengkung.</summary>
     private readonly record struct EyeShape(float Width, float Height, float Radius, float Tilt, float Drop, bool IsArc)
     {
-        public static readonly EyeShape Normal = new(10, 14, 4, 0, 0, false);
-        public static readonly EyeShape Arc = new(10, 14, 4, 0, 0, true);
+        public static readonly EyeShape Normal = new(EyeWidth, EyeHeight, EyeRadius, 0, 0, false);
+        public static readonly EyeShape Arc = new(EyeWidth, EyeHeight, EyeRadius, 0, 0, true);
     }
 
     /// <summary>Satu mata: kotak membulat dan lengkungan (^), di dalam kotak 24x24 yang berpusat di <c>center</c>.</summary>

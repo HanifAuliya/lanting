@@ -126,7 +126,7 @@ internal sealed class PrayerPage
         _content = content;
 
         var emptyText = Text(theme.Secondary, 12);
-        emptyText.Text = "Lokasi belum diketahui. Sambungkan internet sebentar, atau pilih kota di Pengaturan > Sholat dan lokasi.";
+        emptyText.Text = "Lokasi belum diketahui. Sambungkan internet sebentar, atau pilih kota di Pengaturan > Sholat & Lokasi.";
         emptyText.TextWrapping = TextWrapping.Wrap;
         emptyText.MaxLines = 2;
         emptyText.TextAlignment = TextAlignment.Center;

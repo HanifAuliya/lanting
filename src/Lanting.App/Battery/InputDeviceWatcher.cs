@@ -7,7 +7,8 @@ namespace Lanting.App.Battery;
 /// <summary>
 /// Keyboard dan mouse eksternal yang sedang tersambung (kabel, dongle, atau Bluetooth), untuk halaman Perangkat.
 /// Keyboard dan touchpad bawaan laptop tidak ikut. Memakai DeviceWatcher, jadi Windows yang memberi tahu saat
-/// perangkat dicolok atau dicabut. Baru mulai saat <see cref="Start"/> dipanggil (halaman Perangkat pertama kali dibuka).
+/// perangkat dicolok atau dicabut. Baru mulai saat <see cref="Start"/> dipanggil
+/// (halaman Perangkat di dashboard atau Pengaturan pertama kali dibuka).
 /// </summary>
 internal sealed class InputDeviceWatcher
 {

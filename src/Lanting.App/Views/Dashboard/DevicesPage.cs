@@ -168,15 +168,7 @@ internal sealed class DevicesPage
         var name = Text(_theme.Primary, 13, bold: true);
         name.Text = device.Name;
         var detail = Text(_theme.Secondary, 11);
-        var connection = device.Connection switch
-        {
-            DeviceConnection.Bluetooth => "Bluetooth",
-            DeviceConnection.Wireless => "Dongle 2.4 GHz",
-            _ => "Kabel USB",
-        };
-        detail.Text = !device.Connected ? $"{connection} · terputus"
-            : device.Percent is null && device.Connection != DeviceConnection.Cable ? $"{connection} · baterai tidak dilaporkan"
-            : connection;
+        detail.Text = Describe(device);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(name);
         text.Children.Add(detail);
@@ -254,7 +246,21 @@ internal sealed class DevicesPage
 
     private static Color Darken(Color color) => Color.FromArgb(255, (byte)(color.R * 0.6), (byte)(color.G * 0.6), (byte)(color.B * 0.6));
 
-    private static string DeviceGlyph(BatteryDeviceKind kind) => kind switch
+    /// <summary>Cara tersambung dan statusnya, misalnya "Bluetooth · terputus".</summary>
+    internal static string Describe(DeviceEntry device)
+    {
+        var connection = device.Connection switch
+        {
+            DeviceConnection.Bluetooth => "Bluetooth",
+            DeviceConnection.Wireless => "Dongle 2.4 GHz",
+            _ => "Kabel USB",
+        };
+        return !device.Connected ? $"{connection} · terputus"
+            : device.Percent is null && device.Connection != DeviceConnection.Cable ? $"{connection} · baterai tidak dilaporkan"
+            : connection;
+    }
+
+    internal static string DeviceGlyph(BatteryDeviceKind kind) => kind switch
     {
         BatteryDeviceKind.Keyboard => "\uE765",
         BatteryDeviceKind.Mouse => "\uE962",

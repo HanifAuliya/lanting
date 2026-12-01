@@ -109,7 +109,7 @@ Aturan arsitektur:
 ## Privasi
 
 - Untuk mencari lirik, judul dan artis lagu yang sedang diputar dikirim ke [LRCLIB](https://lrclib.net).
-- Untuk cuaca dan jadwal sholat, lokasi kira-kira dicari dari alamat internet lewat [ipwho.is](https://ipwho.is) (paling sering 6 jam sekali), kecuali kota dipilih sendiri di Pengaturan. Cuaca diambil dari [Open-Meteo](https://open-meteo.com) paling sering 30 menit sekali, hanya saat halaman Cuaca dibuka. Pencarian kota di Pengaturan memakai geocoding Open-Meteo.
+- Untuk cuaca dan jadwal sholat, lokasi kira-kira dicari dari alamat internet lewat [ipwho.is](https://ipwho.is) (paling sering 6 jam sekali), kecuali kota dipilih sendiri di Pengaturan. Cuaca diambil dari [Open-Meteo](https://open-meteo.com) paling sering 30 menit sekali, hanya saat halaman Cuaca di dashboard atau halaman Dashboard & Cuaca di Pengaturan dibuka, atau saat cuaca dinyalakan di Pengaturan. Pencarian kota di Pengaturan memakai geocoding Open-Meteo.
 - Jadwal sholat dihitung di laptop, tanpa internet.
 - Notifikasi pesan dibaca dari Windows (izin "akses notifikasi") dan hanya ditampilkan di layar; tidak disimpan dan tidak dikirim ke mana pun.
 
