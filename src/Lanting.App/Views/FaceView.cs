@@ -43,7 +43,7 @@ internal sealed class FaceView
     private readonly ContainerVisual _breath;
     private readonly DropShadow _glow;
     private readonly CompositionColorBrush _brush;
-    private readonly FontIcon _bolt;
+    private readonly FrameworkElement _bolt;
     private readonly Microsoft.UI.Xaml.Media.SolidColorBrush _boltBrush = new();
     private readonly TextBlock _sleep;
     private readonly DispatcherQueueTimer _blinkTimer;
@@ -93,8 +93,7 @@ internal sealed class FaceView
         ElementCompositionPreview.SetElementChildVisual(host, layer);
 
         // Petir kecil saat charger dicolok, "z" saat tidur.
-        _bolt = Icon("\uE945", 10);
-        _bolt.Foreground = _boltBrush;
+        _bolt = Bolt(_boltBrush);
         _bolt.HorizontalAlignment = HorizontalAlignment.Right;
         _bolt.VerticalAlignment = VerticalAlignment.Top;
         _bolt.Margin = new Thickness(0, -2, -10, 0);

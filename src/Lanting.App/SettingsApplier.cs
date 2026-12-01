@@ -98,6 +98,7 @@ internal sealed class SettingsApplier : IDisposable
         _stateMachine.OnFullscreenChanged(settings.HideInFullscreen && _fullscreenNow);
         _media.LyricsEnabled = settings.ShowLyrics;
         _dashboard.SetWeatherEnabled(settings.ShowWeather);
+        _dashboard.SetBatteryStyle(settings.BatteryIcon, settings.ShowBatteryPercent);
         _theme.SetBackground(settings.Background);
         _window.SetMode(settings.Mode);
         _idle.SetFaceEnabled(settings.ShowFace);

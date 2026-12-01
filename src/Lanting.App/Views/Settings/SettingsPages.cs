@@ -17,6 +17,9 @@ internal sealed class SettingsPages : IDisposable
     // Urutannya sama dengan IslandBackground.
     private static readonly string[] BackgroundNames = ["Transparan", "Solid", "Hitam pekat"];
 
+    // Urutannya sama dengan BatteryIconStyle.
+    private static readonly string[] BatteryIconNames = ["Baterai", "Cincin"];
+
     private readonly SettingsStore _store;
     private readonly LocationService _location;
     private readonly SettingsPreviews _previews;
@@ -103,7 +106,18 @@ internal sealed class SettingsPages : IDisposable
                 "Tampilkan cuaca",
                 "Cuaca dari Open-Meteo untuk kota di halaman Sholat & Lokasi. Diperbarui paling sering 30 menit sekali.",
                 settings.ShowWeather,
-                on => _store.Update(s => s with { ShowWeather = on })));
+                on => _store.Update(s => s with { ShowWeather = on })),
+            Choice(
+                "Bentuk ikon baterai",
+                "Ikon baterai laptop di dashboard. Tidak tampil di PC tanpa baterai.",
+                BatteryIconNames,
+                (int)settings.BatteryIcon,
+                index => _store.Update(s => s with { BatteryIcon = (BatteryIconStyle)index })),
+            Toggle(
+                "Tampilkan persen baterai",
+                "Angka persen di samping ikon baterai laptop.",
+                settings.ShowBatteryPercent,
+                on => _store.Update(s => s with { ShowBatteryPercent = on })));
         return page;
     }
 

@@ -2,6 +2,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Lanting.App.Views.Dashboard;
 
@@ -45,6 +46,21 @@ internal static class DashboardStyle
     };
 
     public static FontIcon Icon(string glyph, double size) => new() { Glyph = glyph, FontSize = size };
+
+    /// <summary>Petir terisi, 8x12. Ikon petir dari font hanya garis tepi, jadi kurang jelas di ukuran kecil.</summary>
+    public static Polygon Bolt(Brush brush) => new()
+    {
+        Points = new PointCollection
+        {
+            new(5, 0),
+            new(0, 7),
+            new(3.5, 7),
+            new(2.5, 12),
+            new(8, 5),
+            new(4.5, 5),
+        },
+        Fill = brush,
+    };
 
     /// <summary>
     /// Tombol dengan warna sendiri untuk diam / disorot / ditekan. Warna bawaan WinUI diganti lewat
