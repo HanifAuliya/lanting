@@ -68,7 +68,6 @@ internal sealed partial class IslandWindow : Window
 
         (_root, _pill, _compactHost, _expandedHost, _notificationHost) = BuildContent();
         Content = _root;
-        ExtendsContentIntoTitleBar = true;
 
         // Latar window benar-benar transparan; yang terlihat hanya pil.
         SystemBackdrop = new TransparentTintBackdrop();
