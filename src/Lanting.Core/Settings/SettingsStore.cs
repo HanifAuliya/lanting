@@ -30,6 +30,10 @@ public sealed record LantingSettings
     /// <summary>Cuaca di dashboard (lokasi kira-kira dari alamat IP lewat ipwho.is, cuaca dari Open-Meteo).</summary>
     public bool ShowWeather { get; init; } = true;
 
+    public BatteryIconStyle BatteryIcon { get; init;} = BatteryIconStyle.Battery;
+
+    public bool ShowBatteryPercent { get; init; } = true;
+
     /// <summary>Kota pilihan untuk cuaca dan jadwal sholat; <c>null</c> berarti otomatis dari alamat internet.</summary>
     public GeoLocation? City { get; init; }
 
@@ -66,7 +70,14 @@ public sealed record LantingSettings
         LowBatteryPercent = Math.Clamp(LowBatteryPercent, 5, 50),
         Background = Enum.IsDefined(Background) ? Background : IslandBackground.Translucent,
         Mode = Enum.IsDefined(Mode) ? Mode : IslandMode.Notch,
+        BatteryIcon = Enum.IsDefined(BatteryIcon) ? BatteryIcon : BatteryIconStyle.Battery
     };
+}
+
+public enum BatteryIconStyle
+{
+    Battery,
+    Ring,
 }
 
 /// <summary>Bentuk island.</summary>

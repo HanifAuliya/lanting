@@ -24,7 +24,7 @@ Target: RAM idle di bawah 60 MB, CPU 0% saat diam, animasi spring 60 fps yang di
 ## Fitur
 
 - **Dua bentuk**: **Notch** yang menempel di tepi atas layar, atau **Dynamic** yang melayang sedikit di bawahnya.
-- **Wajah berekspresi** saat tidak ada lagu, bergantian dengan jam (dan versi kecilnya di pojok dashboard): mata bercahaya yang bernapas, berkedip, melirik, mengikuti kursor, sesekali penasaran atau melompat kecil, senang, ngantuk, tidur, cemas saat baterai laptop lemah, merah saat hampir habis, hijau saat penuh. Warnanya mengikuti warna aksen Windows.
+- **Wajah berekspresi** saat tidak ada lagu, bergantian dengan jam: mata bercahaya yang bernapas, berkedip, melirik, mengikuti kursor, sesekali penasaran atau melompat kecil, senang, ngantuk, tidur, cemas saat baterai laptop lemah, merah saat hampir habis, hijau saat penuh. Warnanya mengikuti warna aksen Windows.
 - **Dashboard** saat kursor diam sebentar di atas pil. Di atasnya ada menu tombol ikon, dan setiap menu membuka satu halaman:
   - **Musik**: gambar album dengan cahaya warnanya, judul, lirik, tombol sebelumnya / putar / berikutnya.
   - **Cuaca**: cuaca sekarang dengan warna sesuai cuacanya, suhu terasa, kelembapan, angin, dan perkiraan beberapa jam ke depan.

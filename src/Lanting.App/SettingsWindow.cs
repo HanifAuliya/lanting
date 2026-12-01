@@ -31,6 +31,9 @@ internal sealed partial class SettingsWindow : Window
     // Urutannya sama dengan IslandBackground.
     private static readonly string[] BackgroundNames = ["Transparan", "Solid", "Hitam pekat"];
 
+    // Urutannya sama dengan BatteryIconStyle.
+    private static readonly string[] BatteryIconNames = ["Baterai", "Cincin"];
+
     private readonly SettingsStore _store;
     private readonly LocationService _location;
     private CancellationTokenSource? _search;
@@ -122,6 +125,28 @@ internal sealed partial class SettingsWindow : Window
             "Cuaca dari Open-Meteo untuk kota di bawah. Diperbarui paling sering 30 menit sekali.",
             settings.ShowWeather,
             on => _store.Update(s => s with { ShowWeather = on })));
+
+        var batteryIcon = new ComboBox { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var name in BatteryIconNames)
+        {
+            batteryIcon.Items.Add(name);
+        }
+
+        batteryIcon.SelectedIndex = (int)settings.BatteryIcon;
+        batteryIcon.SelectionChanged += (_, _) =>
+        {
+            if (batteryIcon.SelectedIndex >= 0)
+            {
+                var chosen = (BatteryIconStyle)batteryIcon.SelectedIndex;
+                _store.Update(s => s with { BatteryIcon = chosen });
+            }
+        };
+        page.Children.Add(Row("Bentuk ikon baterai", "Ikon baterai laptop di dashboard. Tidak tampil di PC tanpa baterai.", batteryIcon));
+        page.Children.Add(Toggle(
+            "Tampilkan persen baterai",
+            "Angka persen di samping ikon baterai laptop.",
+            settings.ShowBatteryPercent,
+            on => _store.Update(s => s with { ShowBatteryPercent = on })));
 
         page.Children.Add(Section("Sholat dan lokasi"));
         page.Children.Add(CityRow(settings));
