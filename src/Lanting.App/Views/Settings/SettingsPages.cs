@@ -18,7 +18,7 @@ internal sealed class SettingsPages : IDisposable
     private static readonly string[] BackgroundNames = ["Transparan", "Solid", "Hitam pekat"];
 
     // Urutannya sama dengan BatteryIconStyle.
-    private static readonly string[] BatteryIconNames = ["Baterai", "Cincin"];
+    private static readonly string[] BatteryIconNames = ["Baterai", "Lingkaran"];
 
     private readonly SettingsStore _store;
     private readonly LocationService _location;
@@ -95,18 +95,21 @@ internal sealed class SettingsPages : IDisposable
 
     private SettingsPage Dashboard(LantingSettings settings)
     {
-        var page = new SettingsPage("Dashboard & Cuaca", "Atur informasi yang tampil di dashboard.", "")
+        var page = new SettingsPage("Dashboard & Cuaca", "Atur cuaca dan ikon baterai laptop di dashboard.", "")
         {
             Refresh = _previews.LoadWeather,
         };
         page.AddElement("Cuaca saat ini", _previews.Weather);
         page.AddRows(
-            "Isi dashboard",
+            "Pengaturan cuaca",
             Toggle(
                 "Tampilkan cuaca",
                 "Cuaca dari Open-Meteo untuk kota di halaman Sholat & Lokasi. Diperbarui paling sering 30 menit sekali.",
                 settings.ShowWeather,
-                on => _store.Update(s => s with { ShowWeather = on })),
+                on => _store.Update(s => s with { ShowWeather = on })));
+        page.AddElement("Baterai laptop saat ini", _previews.LaptopBattery);
+        page.AddRows(
+            "Pengaturan baterai laptop",
             Choice(
                 "Bentuk ikon baterai",
                 "Ikon baterai laptop di dashboard. Tidak tampil di PC tanpa baterai.",

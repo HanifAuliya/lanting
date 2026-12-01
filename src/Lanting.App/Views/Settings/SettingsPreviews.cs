@@ -8,6 +8,7 @@ using Lanting.Core.Media;
 using Lanting.Core.Prayer;
 using Lanting.Core.Settings;
 using Lanting.Core.Weather;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,7 +20,7 @@ using static Lanting.App.Views.Settings.SettingsStyle;
 namespace Lanting.App.Views.Settings;
 
 /// <summary>
-/// Pratinjau di jendela Pengaturan: lagu, cuaca, jadwal sholat, dan perangkat. Semuanya data asli.
+/// Pratinjau di jendela Pengaturan: lagu, cuaca, baterai laptop, jadwal sholat, dan perangkat. Semuanya data asli.
 /// Hanya cuaca yang bisa mengambil data dari internet, yaitu saat halamannya dibuka. Harus di-dispose saat
 /// jendela ditutup, karena sumber datanya hidup selama Lanting berjalan.
 /// </summary>
@@ -30,10 +31,14 @@ internal sealed class SettingsPreviews : IDisposable
     private readonly PrayerModule _prayer;
     private readonly BatteryModule _battery;
     private readonly InputDeviceWatcher _inputs;
+    private readonly LaptopBattery _laptopBattery;
     private readonly ClockTicker _clock;
     private readonly SettingsStore _store;
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
 
+    private readonly LaptopBatteryIndicator _batteryIndicator = new(Brush(Colors.White));
+    private readonly Border _batteryPill;
+    private readonly TextBlock _batteryState = Text(string.Empty, 13, Subtext);
     private readonly TextBlock _songTitle = Line(string.Empty, 13, bold: true);
     private readonly TextBlock _songArtist = Line(string.Empty, 11, Subtext);
     private readonly TextBlock _lyric = Line(string.Empty, 12);
@@ -52,6 +57,7 @@ internal sealed class SettingsPreviews : IDisposable
         PrayerModule prayer,
         BatteryModule battery,
         InputDeviceWatcher inputs,
+        LaptopBattery laptopBattery,
         ClockTicker clock,
         SettingsStore store)
     {
@@ -60,19 +66,32 @@ internal sealed class SettingsPreviews : IDisposable
         _prayer = prayer;
         _battery = battery;
         _inputs = inputs;
+        _laptopBattery = laptopBattery;
         _clock = clock;
         _store = store;
         _weatherEnabled = store.Current.ShowWeather;
 
         Media = BuildMedia();
+        _batteryPill = new Border
+        {
+            Child = _batteryIndicator.Root,
+            MinHeight = 32,
+            Padding = new Thickness(12, 4, 12, 4),
+            CornerRadius = new CornerRadius(16),
+            Background = Brush(Black),
+        };
+        _batteryState.VerticalAlignment = VerticalAlignment.Center;
+        LaptopBattery = Card(Columns(12, 0, _batteryState, _batteryPill));
         _island.CurrentChanged += OnIslandChanged;
         _clock.Tick += OnTick;
         _store.Changed += OnSettingsChanged;
         _battery.DevicesChanged += OnDevicesChanged;
         _inputs.Changed += OnDevicesChanged;
+        _laptopBattery.Changed += OnLaptopBatteryChanged;
 
         ShowSong(_island.Current?.Payload as NowPlaying);
         ShowWeather();
+        ShowLaptopBattery();
         ShowPrayer();
         ShowDevices();
     }
@@ -80,6 +99,8 @@ internal sealed class SettingsPreviews : IDisposable
     public Border Media { get; }
 
     public Border Weather { get; } = Card(new Grid());
+
+    public Border LaptopBattery { get; }
 
     public Border Prayer { get; } = Card(new Grid());
 
@@ -94,6 +115,7 @@ internal sealed class SettingsPreviews : IDisposable
         _store.Changed -= OnSettingsChanged;
         _battery.DevicesChanged -= OnDevicesChanged;
         _inputs.Changed -= OnDevicesChanged;
+        _laptopBattery.Changed -= OnLaptopBatteryChanged;
     }
 
     /// <summary>
@@ -244,11 +266,14 @@ internal sealed class SettingsPreviews : IDisposable
             ShowWeather();
         }
 
+        ShowLaptopBattery();
         ShowPrayer();
         ShowDevices();
     });
 
     private void OnDevicesChanged(object? sender, EventArgs e) => Post(ShowDevices);
+
+    private void OnLaptopBatteryChanged(object? sender, EventArgs e) => Post(ShowLaptopBattery);
 
     // Event bisa datang dari thread lain, dan bisa baru sampai di sini setelah jendela ditutup.
     private void Post(Action action) => _dispatcher.TryEnqueue(() =>
@@ -298,6 +323,20 @@ internal sealed class SettingsPreviews : IDisposable
         {
             _art.ImageSource = image;
         }
+    }
+
+    private void ShowLaptopBattery()
+    {
+        var battery = _laptopBattery.Current;
+        var settings = _store.Current;
+        _batteryIndicator.Show(battery, settings.BatteryIcon, settings.ShowBatteryPercent, isDark: true);
+        _batteryPill.Visibility = battery is null ? Visibility.Collapsed : Visibility.Visible;
+        _batteryState.Text = battery switch
+        {
+            null => "Tidak ada baterai laptop, jadi ikonnya tidak tampil di dashboard.",
+            { PluggedIn: true } => "Charger tersambung",
+            _ => "Memakai baterai",
+        };
     }
 
     private void ShowPrayer()

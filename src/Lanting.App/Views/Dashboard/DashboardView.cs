@@ -9,8 +9,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media;
-using Windows.UI;
-using Microsoft.UI.Xaml.Shapes;
 using static Lanting.App.Views.Dashboard.DashboardStyle;
 
 namespace Lanting.App.Views.Dashboard;
@@ -33,13 +31,7 @@ internal sealed class DashboardView
     private readonly TextBlock _time;
     private readonly TextBlock _date;
     private readonly LaptopBattery _laptopBattery;
-    private readonly StackPanel _batteryPanel;
-    private readonly FontIcon _batteryIcon;
-    private readonly TextBlock _batteryPercent;
-    private static readonly (Color Dark, Color Light) Green = (Color.FromArgb(255, 0x34, 0xD3, 0x99), Color.FromArgb(255, 0x04, 0x78, 0x57));
-    private readonly SolidColorBrush _batteryBrush = new();
-    private readonly Polygon _batteryBolt;
-    private readonly BatteryRing _batteryRing;
+    private readonly LaptopBatteryIndicator _batteryIndicator;
     private BatteryIconStyle _batteryIconStyle = BatteryIconStyle.Battery;
     private bool _showBatteryPercent = true;
     private readonly List<Tab> _tabs = [];
@@ -109,20 +101,7 @@ internal sealed class DashboardView
         left.Children.Add(_time);
         left.Children.Add(_date);
 
-        _batteryBolt = Bolt(_batteryBrush);
-        _batteryBolt.VerticalAlignment = VerticalAlignment.Center;
-        _batteryBolt.Margin = new Thickness(0, 0, -2, 0);
-        _batteryIcon = Icon("", 20);
-        _batteryIcon.Foreground = _batteryBrush;
-        _batteryIcon.VerticalAlignment = VerticalAlignment.Center;
-        _batteryRing = new BatteryRing(_batteryBrush);
-        _batteryPercent = Text(theme.Primary, 12);
-        _batteryPercent.VerticalAlignment = VerticalAlignment.Center;
-        _batteryPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        _batteryPanel.Children.Add(_batteryBolt);
-        _batteryPanel.Children.Add(_batteryIcon);
-        _batteryPanel.Children.Add(_batteryRing.Root);
-        _batteryPanel.Children.Add(_batteryPercent);
+        _batteryIndicator = new LaptopBatteryIndicator(theme.Primary);
 
         var settingsButton = RoundButton(theme, "\uE713", "Pengaturan", TabSize + 6, IconSize);
         settingsButton.VerticalAlignment = VerticalAlignment.Center;
@@ -135,7 +114,7 @@ internal sealed class DashboardView
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        right.Children.Add(_batteryPanel);
+        right.Children.Add(_batteryIndicator.Root);
         right.Children.Add(settingsButton);
 
         var header = new Grid { Width = PageWidth, Height = TabSize + 6 };
@@ -308,50 +287,8 @@ internal sealed class DashboardView
         _date.Text = ClockTicker.ShortDate(now);
     }
 
-    private void ShowBattery()
-    {
-        if (_laptopBattery.Current is not {} battery)
-        {
-            _batteryPanel.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        _batteryBrush.Color = BatteryColor(battery);
-        var useRing = _batteryIconStyle == BatteryIconStyle.Ring;
-        _batteryRing.Root.Visibility = useRing ? Visibility.Visible : Visibility.Collapsed;
-        _batteryIcon.Visibility = useRing ? Visibility.Collapsed : Visibility.Visible;
-
-        // Cincin punya petir sendiri di tengahnya.
-        _batteryBolt.Visibility = battery.PluggedIn && !useRing ? Visibility.Visible : Visibility.Collapsed;
-        _batteryRing.SetPluggedIn(battery.PluggedIn);
-
-        _batteryRing.SetPercentage(battery.Percentage);
-        _batteryIcon.Glyph = BatteryGlyph(battery);
-        _batteryPercent.Text = $"{battery.Percentage}%";
-        _batteryPercent.Visibility = _showBatteryPercent ? Visibility.Visible : Visibility.Collapsed;
-        _batteryPanel.Visibility = Visibility.Visible;
-    }
-
-    private Color BatteryColor(LaptopBatteryState battery)
-    {
-        if (battery.PluggedIn)
-        {
-            return _theme.IsDark ? Green.Dark : Green.Light;
-        }
-
-        return battery.Percentage switch
-        {
-            <= 10 => _theme.IsDark ? BatteryView.Red.Dark : BatteryView.Red.Light,
-            <= 20 => _theme.IsDark ? BatteryView.Amber.Dark : BatteryView.Amber.Light,
-            _ => _theme.Primary.Color,
-        };
-    }
-
-    private static string BatteryGlyph(LaptopBatteryState battery)
-    {
-        var level = (int)Math.Round(battery.Percentage / 10.0);
-        return char.ConvertFromUtf32(level == 10 ? 0xE83F : 0xE850 + level);
-    }
+    private void ShowBattery() =>
+        _batteryIndicator.Show(_laptopBattery.Current, _batteryIconStyle, _showBatteryPercent, _theme.IsDark);
 
     private sealed class Tab(string name, string glyph, FrameworkElement page, Action? refresh = null)
     {
