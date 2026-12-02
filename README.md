@@ -20,6 +20,7 @@ Target: RAM idle di bawah 60 MB, CPU 0% saat diam, animasi spring 60 fps yang di
 | Revisi 2 (v0.3.0) | Jadwal sholat, menu ikon, bentuk Notch/Dynamic, wajah berekspresi | selesai |
 | Revisi 3 (v0.4.0) | Wajah lebih hidup, tampilan Cuaca/Sholat/Perangkat/Aplikasi dirapikan | selesai |
 | Pesan (v0.5.0) | Notifikasi WhatsApp (aplikasi & web) dan Discord di island | selesai |
+| v0.6.0 | Baterai laptop di dashboard, celah notch diperbaiki, Pengaturan dengan menu samping (PR #15–#17) | selesai |
 
 ## Fitur
 
