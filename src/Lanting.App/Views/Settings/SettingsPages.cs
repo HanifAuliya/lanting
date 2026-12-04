@@ -45,7 +45,7 @@ internal sealed class SettingsPages : IDisposable
         _updater = updater;
         _install = install;
         var settings = store.Current;
-        All = [Island(settings), Music(settings), Dashboard(settings), Prayer(settings), Messages(settings), Devices(settings)];
+        All = [Island(settings), Music(settings), Weather(settings), Prayer(settings), Messages(settings), Devices(settings), General(settings)];
     }
 
     /// <summary>Semua halaman, sesuai urutan menu.</summary>
@@ -56,8 +56,7 @@ internal sealed class SettingsPages : IDisposable
 
     private SettingsPage Island(LantingSettings settings)
     {
-        var page = new SettingsPage(T("Island & Tampilan", "Island & Appearance"), T("Atur bahasa, bentuk, latar, wajah, dan kapan island terlihat.", "Set the language, shape, background, face, and when the island is visible."), "");
-        page.AddRows(T("Bahasa", "Language"), Language(settings));
+        var page = new SettingsPage(T("Island & Tampilan", "Island & Appearance"), T("Atur bentuk, latar, wajah, dan kapan island terlihat.", "Set the shape, background, face, and when the island is visible."), "");
         page.AddRows(
             T("Desain dan penampilan", "Design and appearance"),
             ShapePicker.Create(settings.Mode, _eyeColor, mode => _store.Update(s => s with { Mode = mode })),
@@ -118,9 +117,9 @@ internal sealed class SettingsPages : IDisposable
         return page;
     }
 
-    private SettingsPage Dashboard(LantingSettings settings)
+    private SettingsPage Weather(LantingSettings settings)
     {
-        var page = new SettingsPage(T("Dashboard & Cuaca", "Dashboard & Weather"), T("Atur cuaca dan ikon baterai laptop di dashboard.", "Set up weather and the laptop battery icon on the dashboard."), "")
+        var page = new SettingsPage(T("Cuaca", "Weather"), T("Atur cuaca yang tampil di dashboard.", "Set up the weather shown on the dashboard."), "")
         {
             Refresh = _previews.LoadWeather,
         };
@@ -134,24 +133,6 @@ internal sealed class SettingsPages : IDisposable
                     "Weather from Open-Meteo for the city on the Prayer & Location page. Updated at most every 30 minutes."),
                 settings.ShowWeather,
                 on => _store.Update(s => s with { ShowWeather = on })));
-        page.AddElement(T("Baterai laptop saat ini", "Current laptop battery"), _previews.LaptopBattery);
-        page.AddRows(
-            T("Pengaturan baterai laptop", "Laptop battery settings"),
-            Choice(
-                T("Bentuk ikon baterai", "Battery icon style"),
-                T(
-                    "Ikon baterai laptop di dashboard. Tidak tampil di PC tanpa baterai.",
-                    "The laptop battery icon on the dashboard. Not shown on PCs without a battery."),
-                BatteryIconNames,
-                (int)settings.BatteryIcon,
-                index => _store.Update(s => s with { BatteryIcon = (BatteryIconStyle)index })),
-            Toggle(
-                T("Tampilkan persen baterai", "Show battery percentage"),
-                T(
-                    "Angka persen di samping ikon baterai laptop.",
-                    "The percentage next to the laptop battery icon."),
-                settings.ShowBatteryPercent,
-                on => _store.Update(s => s with { ShowBatteryPercent = on })));
         return page;
     }
 
@@ -199,10 +180,36 @@ internal sealed class SettingsPages : IDisposable
     private SettingsPage Devices(LantingSettings settings)
     {
         var choices = LantingSettings.LowBatteryChoices;
-        var page = new SettingsPage(T("Baterai & Perangkat", "Battery & Devices"), T("Atur peringatan perangkat dan cara Lanting dimulai.", "Set up device alerts and how Lanting starts."), "")
+        var page = new SettingsPage(
+            T("Baterai & Perangkat", "Battery & Devices"),
+            _previews.HasLaptopBattery
+                ? T("Atur baterai laptop dan peringatan untuk perangkat seperti mouse dan keyboard.", "Set up the laptop battery and alerts for devices like your mouse and keyboard.")
+                : T("Atur peringatan untuk perangkat seperti mouse dan keyboard.", "Set up alerts for devices like your mouse and keyboard."),
+            "")
         {
             Refresh = _previews.StartDevices,
         };
+        // Di PC tanpa baterai, ikonnya tidak tampil di dashboard, jadi pengaturannya juga tidak perlu.
+        if (_previews.HasLaptopBattery)
+        {
+            page.AddElement(T("Baterai laptop saat ini", "Current laptop battery"), _previews.LaptopBattery);
+            page.AddRows(
+                T("Pengaturan baterai laptop", "Laptop battery settings"),
+                Choice(
+                    T("Bentuk ikon baterai", "Battery icon style"),
+                    T("Ikon baterai laptop di dashboard.", "The laptop battery icon on the dashboard."),
+                    BatteryIconNames,
+                    (int)settings.BatteryIcon,
+                    index => _store.Update(s => s with { BatteryIcon = (BatteryIconStyle)index })),
+                Toggle(
+                    T("Tampilkan persen baterai", "Show battery percentage"),
+                    T(
+                        "Angka persen di samping ikon baterai laptop.",
+                        "The percentage next to the laptop battery icon."),
+                    settings.ShowBatteryPercent,
+                    on => _store.Update(s => s with { ShowBatteryPercent = on })));
+        }
+
         page.AddElement(T("Perangkat tersambung", "Connected devices"), _previews.Devices);
         page.AddRows(
             T("Baterai perangkat", "Device battery"),
@@ -228,9 +235,16 @@ internal sealed class SettingsPages : IDisposable
                 choices.Select(percent => $"{percent}%"),
                 Math.Max(0, choices.ToList().IndexOf(settings.LowBatteryPercent)),
                 index => _store.Update(s => s with { LowBatteryPercent = choices[index] })));
+        return page;
+    }
+
+    private SettingsPage General(LantingSettings settings)
+    {
+        var page = new SettingsPage(T("Umum", "General"), T("Atur bahasa, cara Lanting dimulai, dan pembaruan.", "Set the language, how Lanting starts, and updates."), "");
+        page.AddRows(T("Bahasa", "Language"), Language(settings));
+        page.AddRows(T("Memulai", "Startup"), Toggle(T("Mulai bersama Windows", "Start with Windows"), T("Lanting langsung berjalan setelah login.", "Lanting starts right after you sign in."), AutoStart.IsEnabled, AutoStart.Set));
         page.AddRows(
-            T("Umum", "General"),
-            Toggle(T("Mulai bersama Windows", "Start with Windows"), T("Lanting langsung berjalan setelah login.", "Lanting starts right after you sign in."), AutoStart.IsEnabled, AutoStart.Set),
+            T("Pembaruan", "Updates"),
             Toggle(
                 T("Perbarui otomatis", "Update automatically"),
                 T(

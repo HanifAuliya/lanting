@@ -102,6 +102,9 @@ internal sealed class SettingsPreviews : IDisposable
 
     public Border LaptopBattery { get; }
 
+    /// <summary><c>false</c> di PC tanpa baterai: bagian baterai laptop di Pengaturan disembunyikan.</summary>
+    public bool HasLaptopBattery => _laptopBattery.Current is not null;
+
     public Border Prayer { get; } = Card(new Grid());
 
     public Border Devices { get; } = Card(new Grid());
