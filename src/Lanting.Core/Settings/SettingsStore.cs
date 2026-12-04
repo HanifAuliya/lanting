@@ -62,6 +62,11 @@ public sealed record LantingSettings
     /// <summary>Pemberitahuan perangkat tersambung dan terputus.</summary>
     public bool ConnectionNotifications { get; init; } = true;
 
+    /// <summary>Periksa GitHub secara berkala lalu pasang versi baru tanpa bertanya (hanya versi installer).</summary>
+    public bool AutoUpdate { get; init; } = true;
+
+    /// <summary>Batas "baterai lemah" dalam persen.</summary>
+
     /// <summary>Batas "baterai lemah" dalam persen.</summary>
     public int LowBatteryPercent { get; init; } = 20;
 

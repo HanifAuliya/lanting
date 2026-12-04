@@ -17,6 +17,7 @@ using Lanting.Core.Messages;
 using Lanting.Core.Modules;
 using Lanting.Core.Prayer;
 using Lanting.Core.Settings;
+using Lanting.Core.Update;
 using Lanting.Core.Weather;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -30,6 +31,8 @@ public partial class App : Application
     private ServiceProvider? _services;
     private FullscreenWatcher? _fullscreen;
     private SettingsWindow? _settingsWindow;
+    // Menghentikan pengecekan pembaruan berkala saat Lanting keluar.
+    private readonly CancellationTokenSource _updateLoop = new();
 
     public App()
     {
@@ -91,6 +94,8 @@ public partial class App : Application
             modules.ModuleFaulted += (_, e) => StartupLog.Write($"Modul '{e.ModuleId}' error: {e.Exception}");
             await modules.StartAsync(CancellationToken.None);
             StartupLog.Write($"{modules.Started.Count} modul berjalan.");
+
+            _ = RunUpdateLoopAsync(_updateLoop.Token);
 
             // Smoke test CI: buka Pengaturan juga, supaya error yang hanya muncul di build Release ikut ketahuan.
             // Smoke test CI: buka dashboard juga (seolah di-hover), supaya error di sana ikut ketahuan dan terlihat di screenshot.
@@ -207,6 +212,19 @@ public partial class App : Application
         services.AddSingleton(sp => new LocationService(
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<SettingsStore>()));
 
+        // Pembaruan dari GitHub Releases. GitHub menolak permintaan tanpa User-Agent.
+        services.AddSingleton(_ => new UpdateChecker(new HttpClient
+        {
+            BaseAddress = new Uri("https://api.github.com/"),
+            Timeout = TimeSpan.FromSeconds(15),
+            DefaultRequestHeaders =
+            {
+                { "User-Agent", $"Lanting/{typeof(App).Assembly.GetName().Version?.ToString(3)} (https://github.com/HanifAuliya/lanting)" },
+                { "Accept", "application/vnd.github+json" },
+            },
+        }));
+        services.AddSingleton<AppUpdater>();
+
         services.AddSingleton<IToastSource, ToastSource>();
         services.AddSingleton<MessageModule>();
         services.AddSingleton<IIslandModule>(sp => sp.GetRequiredService<MessageModule>());
@@ -244,6 +262,8 @@ public partial class App : Application
         {
             _settingsWindow = ActivatorUtilities.CreateInstance<SettingsWindow>(_services);
             _settingsWindow.RestartRequested += async (_, _) => await ShutdownAsync(restart: true);
+            _settingsWindow.RestartRequested += async (_, _) => await ShutdownAsync(restart: true);
+            _settingsWindow.InstallRequested += async (_, path) => await ShutdownAsync(installerPath: path);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
@@ -262,9 +282,59 @@ public partial class App : Application
         }
     }
 
-    private async Task ShutdownAsync(bool restart = false)
+    /// <summary>Cek pembaruan 1 menit setelah mulai, lalu setiap 12 jam.</summary>
+    private async Task RunUpdateLoopAsync(CancellationToken cancellationToken)
     {
-        StartupLog.Write(restart ? "Mulai ulang." : "Keluar.");
+        try
+        {
+            // Tunggu sebentar supaya cek pembaruan tidak memperlambat saat Windows baru menyala.
+            await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);
+            using var timer = new PeriodicTimer(TimeSpan.FromHours(12));
+            do
+            {
+                await TryAutoUpdateAsync(cancellationToken);
+            }
+            while (await timer.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException)
+        {
+            // Lanting keluar; berhenti dengan tenang.
+        }
+    }
+
+    /// <summary>Bila "Perbarui otomatis" menyala dan ada versi baru: unduh, periksa, lalu pasang.</summary>
+    private async Task TryAutoUpdateAsync(CancellationToken cancellationToken)
+    {
+        // Dibaca setiap kali, supaya mematikan "Perbarui otomatis" langsung berlaku tanpa mulai ulang.
+        if (_services is null || !AppUpdater.IsInstalled || !_services.GetRequiredService<SettingsStore>().Current.AutoUpdate)
+        {
+            return;
+        }
+
+        try
+        {
+            var updater = _services.GetRequiredService<AppUpdater>();
+            var release = await updater.CheckAsync(cancellationToken);
+            if (release is null)
+            {
+                return;
+            }
+
+            StartupLog.Write($"Versi baru {release.Version} tersedia, mengunduh.");
+            var installer = await updater.DownloadAsync(release, cancellationToken);
+            await ShutdownAsync(installerPath: installer);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Offline, GitHub sibuk, sidik jari tidak cocok, dan sebagainya: coba lagi 12 jam kemudian.
+            StartupLog.Write($"Pembaruan gagal: {ex.Message}");
+        }
+    }
+
+    private async Task ShutdownAsync(bool restart = false, string? installerPath = null)
+    {
+        StartupLog.Write(installerPath is not null ? "Keluar untuk memasang pembaruan." : restart ? "Mulai ulang." : "Keluar.");
+        _updateLoop.Cancel();
         _settingsWindow?.Close();
         _fullscreen?.Dispose();
         _fullscreen = null;
@@ -280,7 +350,12 @@ public partial class App : Application
 
         _singleInstance?.ReleaseMutex();
         _singleInstance?.Dispose();
-        if (restart)
+        if (installerPath is not null)
+        {
+            // Setelah mutex dilepas: Inno menunggu sampai Lanting tidak berjalan (AppMutex).
+            AppUpdater.LaunchInstaller(installerPath);
+        }
+        else if (restart)
         {
             // Setelah mutex dilepas, supaya yang baru tidak mengira Lanting masih berjalan.
             StartAgain();

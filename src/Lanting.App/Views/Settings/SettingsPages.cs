@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Lanting.App.Shell;
 using Lanting.Core.Localization;
 using Lanting.Core.Location;
@@ -30,15 +31,19 @@ internal sealed class SettingsPages : IDisposable
     private readonly SettingsPreviews _previews;
     private readonly Color _eyeColor;
     private readonly Action _restart;
+    private readonly AppUpdater _updater;
+    private readonly Action<string> _install;
     private CancellationTokenSource? _search;
 
-    public SettingsPages(SettingsStore store, LocationService location, SettingsPreviews previews, Color eyeColor, Action restart)
+    public SettingsPages(SettingsStore store, LocationService location, SettingsPreviews previews, Color eyeColor, Action restart, AppUpdater updater, Action<string> install)
     {
         _store = store;
         _location = location;
         _previews = previews;
         _eyeColor = eyeColor;
         _restart = restart;
+        _updater = updater;
+        _install = install;
         var settings = store.Current;
         All = [Island(settings), Music(settings), Dashboard(settings), Prayer(settings), Messages(settings), Devices(settings)];
     }
@@ -225,8 +230,72 @@ internal sealed class SettingsPages : IDisposable
                 index => _store.Update(s => s with { LowBatteryPercent = choices[index] })));
         page.AddRows(
             T("Umum", "General"),
-            Toggle(T("Mulai bersama Windows", "Start with Windows"), T("Lanting langsung berjalan setelah login.", "Lanting starts right after you sign in."), AutoStart.IsEnabled, AutoStart.Set));
+            Toggle(T("Mulai bersama Windows", "Start with Windows"), T("Lanting langsung berjalan setelah login.", "Lanting starts right after you sign in."), AutoStart.IsEnabled, AutoStart.Set),
+            Toggle(
+                T("Perbarui otomatis", "Update automatically"),
+                T(
+                    "Pasang versi baru dari GitHub tanpa bertanya. Lanting tertutup sebentar lalu menyala lagi.",
+                    "Install new versions from GitHub without asking. Lanting closes briefly and starts again."),
+                settings.AutoUpdate,
+                on => _store.Update(s => s with { AutoUpdate = on })),
+            CheckForUpdates());
         return page;
+    }
+
+    /// <summary>Tombol "Periksa sekarang": cek GitHub, lalu unduh dan pasang bila ada versi baru.</summary>
+    private SettingsRow CheckForUpdates()
+    {
+        var status = Text(T("Versi terpasang: ", "Installed version: ") + $"v{AppUpdater.CurrentVersion.ToString(3)}", 12, Subtext);
+        var button = new Button { Content = T("Periksa sekarang", "Check now") };
+
+        // Diisi bila versi portable menemukan rilis baru: klik berikutnya membuka halaman unduhan.
+        string? releasePage = null;
+
+        button.Click += async (_, _) =>
+        {
+            if (releasePage is not null)
+            {
+                Process.Start(new ProcessStartInfo(releasePage) { UseShellExecute = true });
+                return;
+            }
+
+            button.IsEnabled = false;
+            try
+            {
+                status.Text = T("Memeriksa…", "Checking…");
+                var release = await _updater.CheckAsync(CancellationToken.None);
+                if (release is null)
+                {
+                    status.Text = T("Lanting sudah versi terbaru.", "Lanting is up to date.");
+                    return;
+                }
+
+                if (!AppUpdater.IsInstalled)
+                {
+                    // Versi portable tidak bisa memasang sendiri; arahkan ke halaman unduhan.
+                    status.Text = T($"Versi {release.Version} tersedia.", $"Version {release.Version} is available.");
+                    button.Content = T("Buka halaman unduhan", "Open download page");
+                    releasePage = release.PageUrl;
+                    return;
+                }
+
+                status.Text = T($"Mengunduh versi {release.Version}…", $"Downloading version {release.Version}…");
+                var installer = await _updater.DownloadAsync(release, CancellationToken.None);
+                status.Text = T("Memasang… Lanting akan menyala lagi.", "Installing… Lanting will start again.");
+                _install(installer);
+            }
+            catch (Exception ex)
+            {
+                StartupLog.Write($"Pembaruan gagal: {ex.Message}");
+                status.Text = T("Gagal memeriksa pembaruan. Coba lagi nanti.", "Couldn't check for updates. Try again later.");
+            }
+            finally
+            {
+                button.IsEnabled = true;
+            }
+        };
+
+        return Row(T("Periksa pembaruan", "Check for updates"), status, button);
     }
 
     private static Border ChatIcon(Color brand) => IconBox(MessageView.ChatGlyph, Colors.White, brand);

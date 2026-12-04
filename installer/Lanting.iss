@@ -55,6 +55,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\Lanting.exe"; Description: "Jalankan Lanting sekarang"; Flags: nowait postinstall skipifsilent
+; Pembaruan otomatis menjalankan installer tanpa jendela (/VERYSILENT); setelah selesai, nyalakan Lanting lagi.
+Filename: "{app}\Lanting.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/im Lanting.exe /f"; Flags: runhidden; RunOnceId: "StopLanting"
