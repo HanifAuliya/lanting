@@ -31,6 +31,7 @@ public partial class App : Application
     private ServiceProvider? _services;
     private FullscreenWatcher? _fullscreen;
     private SettingsWindow? _settingsWindow;
+    private bool _shuttingDown;
     // Menghentikan pengecekan pembaruan berkala saat Lanting keluar.
     private readonly CancellationTokenSource _updateLoop = new();
 
@@ -262,7 +263,6 @@ public partial class App : Application
         {
             _settingsWindow = ActivatorUtilities.CreateInstance<SettingsWindow>(_services);
             _settingsWindow.RestartRequested += async (_, _) => await ShutdownAsync(restart: true);
-            _settingsWindow.RestartRequested += async (_, _) => await ShutdownAsync(restart: true);
             _settingsWindow.InstallRequested += async (_, path) => await ShutdownAsync(installerPath: path);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
@@ -333,6 +333,13 @@ public partial class App : Application
 
     private async Task ShutdownAsync(bool restart = false, string? installerPath = null)
     {
+        if (_shuttingDown)
+        {
+            return;
+        }
+
+        _shuttingDown = true;
+
         StartupLog.Write(installerPath is not null ? "Keluar untuk memasang pembaruan." : restart ? "Mulai ulang." : "Keluar.");
         _updateLoop.Cancel();
         _settingsWindow?.Close();
@@ -350,6 +357,8 @@ public partial class App : Application
 
         _singleInstance?.ReleaseMutex();
         _singleInstance?.Dispose();
+        _singleInstance = null;
+
         if (installerPath is not null)
         {
             // Setelah mutex dilepas: Inno menunggu sampai Lanting tidak berjalan (AppMutex).
