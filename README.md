@@ -39,6 +39,7 @@ Target: RAM idle di bawah 60 MB, CPU 0% saat diam, animasi spring 60 fps yang di
 - **Lirik sinkron** dari LRCLIB, langsung di pil.
 - **Baterai Bluetooth**: keyboard/mouse tersambung, terputus, dan baterai lemah.
 - **Sembunyi otomatis** saat game, video, atau presentasi layar penuh.
+- **Dua bahasa**: Indonesia dan Inggris, dipilih di Pengaturan (berlaku setelah Lanting dimulai ulang).
 - **Pengaturan** lewat tombol ⚙️ di dashboard, ikon di system tray, atau klik kanan pil.
 
 ## Pasang

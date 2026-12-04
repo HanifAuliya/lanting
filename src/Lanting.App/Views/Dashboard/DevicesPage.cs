@@ -44,7 +44,7 @@ internal sealed class DevicesPage
 
         // Kiri: daftar perangkat.
         var emptyText = Text(theme.Secondary, 12);
-        emptyText.Text = "Tidak ada keyboard, mouse, atau perangkat Bluetooth yang tersambung";
+        emptyText.Text = T("Tidak ada keyboard, mouse, atau perangkat Bluetooth yang tersambung", "No keyboard, mouse, or Bluetooth device connected");
         emptyText.TextWrapping = TextWrapping.Wrap;
         emptyText.MaxLines = 2;
         emptyText.TextAlignment = TextAlignment.Center;
@@ -71,12 +71,12 @@ internal sealed class DevicesPage
         var listCard = Card(theme, listPanel, padding: 8);
 
         // Kanan: notifikasi.
-        _lowToggle = new Toggle(theme, "Baterai lemah", on => _settings.Update(s => s with { BatteryNotifications = on }));
-        _connectionToggle = new Toggle(theme, "Sambung / putus", on => _settings.Update(s => s with { ConnectionNotifications = on }));
+        _lowToggle = new Toggle(theme, T("Baterai lemah", "Low battery"), on => _settings.Update(s => s with { BatteryNotifications = on }));
+        _connectionToggle = new Toggle(theme, T("Sambung / putus", "Connections"), on => _settings.Update(s => s with { ConnectionNotifications = on }));
         _threshold = Text(theme.Primary, 12, bold: true);
         _threshold.VerticalAlignment = VerticalAlignment.Center;
-        var minus = RoundButton(theme, "\uE738", "Turunkan batas", 24, 10);
-        var plus = RoundButton(theme, "\uE710", "Naikkan batas", 24, 10);
+        var minus = RoundButton(theme, "\uE738", T("Turunkan batas", "Lower threshold"), 24, 10);
+        var plus = RoundButton(theme, "\uE710", T("Naikkan batas", "Raise threshold"), 24, 10);
         minus.Click += (_, _) => StepThreshold(-1);
         plus.Click += (_, _) => StepThreshold(+1);
         var stepper = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right };
@@ -85,10 +85,10 @@ internal sealed class DevicesPage
         stepper.Children.Add(plus);
 
         var settingsPanel = new StackPanel { Spacing = 4 };
-        settingsPanel.Children.Add(Caption(theme, "Notifikasi"));
+        settingsPanel.Children.Add(Caption(theme, T("Notifikasi", "Notifications")));
         settingsPanel.Children.Add(_lowToggle.Root);
         settingsPanel.Children.Add(_connectionToggle.Root);
-        settingsPanel.Children.Add(Row(theme, "Batas lemah", stepper));
+        settingsPanel.Children.Add(Row(theme, T("Batas lemah", "Low level"), stepper));
         var settingsCard = Card(theme, settingsPanel, padding: 12);
         settingsCard.Width = SettingsWidth;
 
@@ -147,7 +147,7 @@ internal sealed class DevicesPage
         }
 
         _empty.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _count.Text = $"TERSAMBUNG · {devices.Count(d => d.Connected)}";
+        _count.Text = $"{T("TERSAMBUNG", "CONNECTED")} · {devices.Count(d => d.Connected)}";
     }
 
     private Grid DeviceRow(DeviceEntry device)
@@ -252,11 +252,11 @@ internal sealed class DevicesPage
         var connection = device.Connection switch
         {
             DeviceConnection.Bluetooth => "Bluetooth",
-            DeviceConnection.Wireless => "Dongle 2.4 GHz",
-            _ => "Kabel USB",
+            DeviceConnection.Wireless => T("Dongle 2.4 GHz", "2.4 GHz dongle"),
+            _ => T("Kabel USB", "USB cable"),
         };
-        return !device.Connected ? $"{connection} · terputus"
-            : device.Percent is null && device.Connection != DeviceConnection.Cable ? $"{connection} · baterai tidak dilaporkan"
+        return !device.Connected ? $"{connection} · {T("terputus", "disconnected")}"
+            : device.Percent is null && device.Connection != DeviceConnection.Cable ? $"{connection} · {T("baterai tidak dilaporkan", "battery not reported")}"
             : connection;
     }
 

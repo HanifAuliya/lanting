@@ -44,7 +44,9 @@ internal static class StartupLog
     {
         Write($"FATAL {context}: {exception}");
         ShowMessage(
-            $"Lanting gagal berjalan.\n\n{exception?.GetType().Name}: {exception?.Message}\n\nDetail lengkap ada di:\n{FilePath}",
+            T("Lanting gagal berjalan.", "Lanting failed to run.")
+                + $"\n\n{exception?.GetType().Name}: {exception?.Message}\n\n"
+                + T("Detail lengkap ada di:", "Full details are in:") + $"\n{FilePath}",
             isError: true);
     }
 
