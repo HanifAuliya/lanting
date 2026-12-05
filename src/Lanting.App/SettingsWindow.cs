@@ -36,7 +36,8 @@ internal sealed partial class SettingsWindow : Window
     {
         _previews = ActivatorUtilities.CreateInstance<SettingsPreviews>(services);
         _pages = new SettingsPages(
-            store, location, _previews, theme.EyeColorOnDark, () => RestartRequested?.Invoke(this, EventArgs.Empty));
+            store, location, _previews, theme.EyeColorOnDark, () => RestartRequested?.Invoke(this, EventArgs.Empty),
+            services.GetRequiredService<AppUpdater>(), path => InstallRequested?.Invoke(this, path));
 
         Title = T("Pengaturan Lanting", "Lanting Settings");
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "lanting.ico"));
@@ -73,6 +74,9 @@ internal sealed partial class SettingsWindow : Window
 
     /// <summary>Tombol "Mulai ulang" diklik, setelah bahasa diganti.</summary>
     public event EventHandler? RestartRequested;
+
+    /// <summary>Installer versi baru sudah diunduh dan diperiksa; isinya path installer.</summary>
+    public event EventHandler<string>? InstallRequested;
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
