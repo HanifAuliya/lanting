@@ -92,10 +92,10 @@ internal sealed class BatteryView : IIslandView
         var percent = device.Percent is { } p ? $"{p}%" : string.Empty;
         var status = notice.Kind switch
         {
-            BatteryNoticeKind.Connected => "Tersambung",
-            BatteryNoticeKind.Disconnected => "Terputus",
-            BatteryNoticeKind.Low => "Baterai lemah",
-            _ => "Baterai hampir habis",
+            BatteryNoticeKind.Connected => T("Tersambung", "Connected"),
+            BatteryNoticeKind.Disconnected => T("Terputus", "Disconnected"),
+            BatteryNoticeKind.Low => T("Baterai lemah", "Low battery"),
+            _ => T("Baterai hampir habis", "Battery almost empty"),
         };
 
         _compactDevice.Glyph = deviceGlyph;

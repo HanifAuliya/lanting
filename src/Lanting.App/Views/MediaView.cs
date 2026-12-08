@@ -155,17 +155,17 @@ internal sealed class MediaView : IIslandView
 
         _playPauseIcon = Icon(PauseGlyph, 18);
         _playPauseIcon.HorizontalAlignment = HorizontalAlignment.Center;
-        _previous = RoundButton(theme, PreviousGlyph, "Lagu sebelumnya", 38, 16);
+        _previous = RoundButton(theme, PreviousGlyph, T("Lagu sebelumnya", "Previous song"), 38, 16);
         // Tombol utama memakai warna album, sama dengan bar progres dan lirik.
-        _playPause = Pressable(_playPauseIcon, "Putar / jeda", 22, theme.Control, theme.ControlHover, theme.ControlPressed, theme.Primary);
+        _playPause = Pressable(_playPauseIcon, T("Putar / jeda", "Play / pause"), 22, theme.Control, theme.ControlHover, theme.ControlPressed, theme.Primary);
         _playPause.Width = 44;
         _playPause.Height = 44;
-        _next = RoundButton(theme, NextGlyph, "Lagu berikutnya", 38, 16);
+        _next = RoundButton(theme, NextGlyph, T("Lagu berikutnya", "Next song"), 38, 16);
         _previous.Click += async (_, _) => await _controls.PreviousAsync();
         _playPause.Click += async (_, _) => await _controls.PlayPauseAsync();
         _next.Click += async (_, _) => await _controls.NextAsync();
 
-        _lyricsToggle = RoundButton(theme, LyricsGlyph, "Sembunyikan lirik", 32, 14);
+        _lyricsToggle = RoundButton(theme, LyricsGlyph, T("Sembunyikan lirik", "Hide lyrics"), 32, 14);
         _lyricsToggle.VerticalAlignment = VerticalAlignment.Center;
         _lyricsToggle.Background = theme.Control;
         _lyricsToggle.Click += (_, _) => LyricsPanelToggled?.Invoke(this, !_lyricsPanelVisible);
@@ -236,11 +236,11 @@ internal sealed class MediaView : IIslandView
         emptyIcon.Foreground = theme.Tertiary;
         empty.Children.Add(emptyIcon);
         var emptyTitle = Text(theme.Primary, 13, bold: true);
-        emptyTitle.Text = "Tidak ada lagu yang diputar";
+        emptyTitle.Text = T("Tidak ada lagu yang diputar", "Nothing is playing");
         emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
         empty.Children.Add(emptyTitle);
         var emptyHint = Text(theme.Secondary, 12);
-        emptyHint.Text = "Putar lagu di Spotify, YouTube, atau pemutar lain";
+        emptyHint.Text = T("Putar lagu di Spotify, YouTube, atau pemutar lain", "Play a song in Spotify, YouTube, or another player");
         emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
         empty.Children.Add(emptyHint);
         _emptyPanel = empty;
@@ -305,7 +305,7 @@ internal sealed class MediaView : IIslandView
         _appName.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
 
         _lyricsToggle.Background = visible ? _theme.Control : _theme.Transparent;
-        var label = visible ? "Sembunyikan lirik" : "Tampilkan lirik";
+        var label = visible ? T("Sembunyikan lirik", "Hide lyrics") : T("Tampilkan lirik", "Show lyrics");
         ToolTipService.SetToolTip(_lyricsToggle, label);
         AutomationProperties.SetName(_lyricsToggle, label);
 
@@ -415,9 +415,9 @@ internal sealed class MediaView : IIslandView
 
         string? message = song.HasLyrics ? null : song.LyricsStatus switch
         {
-            LyricsStatus.Searching => "Mencari lirik…",
-            LyricsStatus.NotFound => "Lirik tidak tersedia",
-            LyricsStatus.Failed => "Lirik gagal dimuat",
+            LyricsStatus.Searching => T("Mencari lirik…", "Finding lyrics…"),
+            LyricsStatus.NotFound => T("Lirik tidak tersedia", "No lyrics available"),
+            LyricsStatus.Failed => T("Lirik gagal dimuat", "Couldn't load lyrics"),
             _ => null,
         };
 

@@ -136,7 +136,7 @@ internal sealed class InputDeviceWatcher
             }
         }
 
-        var name = "Perangkat USB";
+        var name = T("Perangkat USB", "USB device");
         try
         {
             var info = await DeviceInformation.CreateFromIdAsync($"{{{container}}}", [], DeviceInformationKind.DeviceContainer);

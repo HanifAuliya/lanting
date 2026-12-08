@@ -9,8 +9,8 @@ namespace Lanting.App.Views;
 /// </summary>
 internal sealed class ClockTicker
 {
-    /// <summary>Format tanggal dan jam bahasa Indonesia ("Selasa, 28 Oktober").</summary>
-    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("id-ID");
+    /// <summary>Format tanggal dan jam sesuai bahasa ("Selasa, 28 Oktober" atau "Tuesday, 28 October").</summary>
+    public static CultureInfo Culture => CultureInfo.GetCultureInfo(T("id-ID", "en-GB"));
 
     private readonly DispatcherQueueTimer _timer;
 

@@ -24,14 +24,14 @@ internal sealed class AppsPage
     private static readonly string Downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
     // Nama, ikon cadangan (bila ikon asli gagal dibaca), file yang dijalankan, argumen, dan file/folder sumber ikon.
-    private static readonly (string Label, string Glyph, string File, string? Arguments, string IconPath)[] Apps =
+    private static (string Label, string Glyph, string File, string? Arguments, string IconPath)[] Apps =>
     [
         ("File Explorer", "\uEC50", "explorer.exe", null, Path.Combine(Windows, "explorer.exe")),
-        ("Unduhan", "\uE896", "explorer.exe", "shell:Downloads", Downloads),
-        ("Kalkulator", "\uE8EF", "calc.exe", null, Path.Combine(System32, "calc.exe")),
+        (T("Unduhan", "Downloads"), "\uE896", "explorer.exe", "shell:Downloads", Downloads),
+        (T("Kalkulator", "Calculator"), "\uE8EF", "calc.exe", null, Path.Combine(System32, "calc.exe")),
         ("Notepad", "\uE70B", "notepad.exe", null, Path.Combine(System32, "notepad.exe")),
         ("Task Manager", "\uE9D9", "taskmgr.exe", null, Path.Combine(System32, "Taskmgr.exe")),
-        ("Setelan", "\uE713", "ms-settings:", null, Path.Combine(Windows, "ImmersiveControlPanel", "SystemSettings.exe")),
+        (T("Setelan", "Settings"), "\uE713", "ms-settings:", null, Path.Combine(Windows, "ImmersiveControlPanel", "SystemSettings.exe")),
     ];
 
     private readonly List<(Border Slot, string IconPath)> _icons = [];

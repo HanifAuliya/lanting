@@ -82,6 +82,8 @@ Terang atau gelap mengikuti tema Windows, dengan warna aksen Windows. Latarnya a
 - **Dua bentuk**: **Notch** yang menempel di tepi atas layar, atau **Dynamic** yang melayang sedikit di bawahnya.
 - **Pengaturan** lewat tombol âš™ï¸ di dashboard, ikon di system tray, atau klik kanan pil.
 - **Jalan otomatis** saat Windows menyala (bisa dimatikan).
+- **Dua bahasa**: Indonesia dan Inggris, dipilih di Pengaturan (berlaku setelah Lanting dimulai ulang).
+- **Update otomatis**: Lanting mengecek rilis baru di GitHub dan bisa memasangnya sendiri (versi installer).
 
 ## Pasang
 
@@ -177,6 +179,7 @@ Build terbaru yang belum dirilis ada di tab **Actions**: pilih run terbaru, lalu
 - **Lirik**: judul dan artis lagu yang sedang diputar dikirim ke LRCLIB (atau NetEase bila tidak ketemu).
 - **Cuaca & lokasi**: lokasi kira-kira dicari dari alamat internet lewat ipwho.is (paling sering 6 jam sekali), kecuali kota dipilih sendiri di Pengaturan. Cuaca diambil dari Open-Meteo paling sering 30 menit sekali, hanya saat halamannya dibuka.
 - **Jadwal sholat** dihitung di laptop, tanpa internet.
+- **Update**: Lanting bertanya ke GitHub Releases apakah ada versi baru; installernya diunduh dari GitHub dan dicek sidik jarinya sebelum dipasang.
 - **Notifikasi pesan** dibaca dari Windows (izin "akses notifikasi") dan hanya ditampilkan di layar; tidak disimpan dan tidak dikirim ke mana pun.
 
 Tidak ada data lain yang dikirim. Lirik dan cuaca bisa dimatikan di Pengaturan. Pengaturan disimpan di `%LOCALAPPDATA%\Lanting\settings.json`, log di `%LOCALAPPDATA%\Lanting\lanting.log`.

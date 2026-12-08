@@ -104,7 +104,7 @@ internal sealed class WeatherPage
         var hoursPanel = new Grid { RowSpacing = 8 };
         hoursPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         hoursPanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        hoursPanel.Children.Add(Caption(theme, "Beberapa jam ke depan"));
+        hoursPanel.Children.Add(Caption(theme, T("Beberapa jam ke depan", "Next few hours")));
         Grid.SetRow(hoursBody, 1);
         hoursPanel.Children.Add(hoursBody);
         var hoursCard = Card(theme, hoursPanel, padding: 12);
@@ -159,17 +159,17 @@ internal sealed class WeatherPage
         _shown = report;
         if (report is null)
         {
-            _place.Text = "CUACA";
+            _place.Text = T("CUACA", "WEATHER");
             _icon.Text = Emoji(WeatherKind.Cloudy, isDay: true);
             _temperature.Text = "--°";
-            _description.Text = _enabled ? "Belum tersedia" : "Dimatikan";
-            _feelsLike.Text = _enabled ? "Perlu internet" : "di Pengaturan";
+            _description.Text = _enabled ? T("Belum tersedia", "Not available") : T("Dimatikan", "Turned off");
+            _feelsLike.Text = _enabled ? T("Perlu internet", "Needs internet") : T("di Pengaturan", "in Settings");
             _humidity.Text = "-";
             _wind.Text = "-";
             _range.Text = "-";
             _hoursPanel.Visibility = Visibility.Collapsed;
             _hoursEmpty.Visibility = Visibility.Visible;
-            _hoursEmpty.Text = _enabled ? "Menunggu data cuaca" : "Cuaca dimatikan";
+            _hoursEmpty.Text = _enabled ? T("Menunggu data cuaca", "Waiting for weather data") : T("Cuaca dimatikan", "Weather is turned off");
             Tint(Colors.Gray);
             return;
         }
@@ -178,16 +178,16 @@ internal sealed class WeatherPage
         _icon.Text = Emoji(report.Kind, report.IsDay);
         _temperature.Text = Degrees(report.TemperatureC);
         _description.Text = report.Description;
-        _feelsLike.Text = report.FeelsLikeC is { } feels ? $"Terasa {Degrees(feels)}" : string.Empty;
+        _feelsLike.Text = report.FeelsLikeC is { } feels ? $"{T("Terasa", "Feels like")} {Degrees(feels)}" : string.Empty;
         _humidity.Text = report.Humidity is { } humidity ? $"\U0001F4A7 {humidity}%" : "-";
-        _wind.Text = report.WindKmh is { } wind ? $"\U0001F4A8 {Math.Round(wind)} km/j" : "-";
+        _wind.Text = report.WindKmh is { } wind ? $"\U0001F4A8 {Math.Round(wind)} {T("km/j", "km/h")}" : "-";
         _range.Text = report is { MaxC: { } max, MinC: { } min } ? $"↑{Degrees(max)} ↓{Degrees(min)}" : "-";
         Tint(Mood(report.Kind, report.IsDay));
 
         var hours = report.Hourly.Take(Hours).ToList();
         _hoursPanel.Visibility = hours.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _hoursEmpty.Visibility = hours.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-        _hoursEmpty.Text = "Perkiraan per jam belum ada";
+        _hoursEmpty.Text = T("Perkiraan per jam belum ada", "No hourly forecast yet");
         for (var i = 0; i < _hours.Count; i++)
         {
             _hours[i].Show(i < hours.Count ? hours[i] : null);

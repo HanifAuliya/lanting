@@ -35,9 +35,11 @@ internal sealed partial class SettingsWindow : Window
     public SettingsWindow(IServiceProvider services, SettingsStore store, LocationService location, IslandTheme theme)
     {
         _previews = ActivatorUtilities.CreateInstance<SettingsPreviews>(services);
-        _pages = new SettingsPages(store, location, _previews, theme.EyeColorOnDark);
+        _pages = new SettingsPages(
+            store, location, _previews, theme.EyeColorOnDark, () => RestartRequested?.Invoke(this, EventArgs.Empty),
+            services.GetRequiredService<AppUpdater>(), path => InstallRequested?.Invoke(this, path));
 
-        Title = "Pengaturan Lanting";
+        Title = T("Pengaturan Lanting", "Lanting Settings");
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "lanting.ico"));
         this.SetWindowSize(1000, 720);
         var manager = WindowManager.Get(this);
@@ -69,6 +71,12 @@ internal sealed partial class SettingsWindow : Window
 
         Closed += OnClosed;
     }
+
+    /// <summary>Tombol "Mulai ulang" diklik, setelah bahasa diganti.</summary>
+    public event EventHandler? RestartRequested;
+
+    /// <summary>Installer versi baru sudah diunduh dan diperiksa; isinya path installer.</summary>
+    public event EventHandler<string>? InstallRequested;
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
@@ -140,11 +148,11 @@ internal sealed partial class SettingsWindow : Window
         var found = new Dictionary<string, (int Page, SettingsRow Row)>();
         var box = new AutoSuggestBox
         {
-            PlaceholderText = "Cari pengaturan...",
+            PlaceholderText = T("Cari pengaturan...", "Search settings..."),
             QueryIcon = new SymbolIcon(Symbol.Find),
             UpdateTextOnSelect = false,
         };
-        AutomationProperties.SetName(box, "Cari pengaturan");
+        AutomationProperties.SetName(box, T("Cari pengaturan", "Search settings"));
 
         box.TextChanged += (sender, args) =>
         {
@@ -166,7 +174,7 @@ internal sealed partial class SettingsWindow : Window
                 found[$"{result.Row.Title} ({_pages.All[result.Page].Title})"] = result;
             }
 
-            sender.ItemsSource = found.Count > 0 ? found.Keys.ToList() : ["Tidak ditemukan"];
+            sender.ItemsSource = found.Count > 0 ? found.Keys.ToList() : [T("Tidak ditemukan", "No results")];
         };
 
         // Dipicu saat hasil diklik maupun saat Enter ditekan. Enter tanpa memilih membuka hasil pertama.
@@ -222,7 +230,7 @@ internal sealed partial class SettingsWindow : Window
         var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-11, 0, 0, 0) };
         links.Children.Add(new HyperlinkButton { Content = "GitHub", NavigateUri = new Uri("https://github.com/HanifAuliya/lanting") });
         links.Children.Add(Line("•", 12, Subtext));
-        var openLog = new HyperlinkButton { Content = "Buka log" };
+        var openLog = new HyperlinkButton { Content = T("Buka log", "Open log") };
         openLog.Click += (_, _) => Process.Start(new ProcessStartInfo
         {
             FileName = Path.GetDirectoryName(StartupLog.FilePath)!,

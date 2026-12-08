@@ -63,7 +63,7 @@ internal sealed class MessageView : IIslandView
         Grid.SetColumn(appLabel, 2);
         notice.Children.Add(appLabel);
 
-        var open = Pressable(notice, "Buka", 26, theme.Transparent, theme.Surface, theme.Control, theme.Primary);
+        var open = Pressable(notice, T("Buka", "Open"), 26, theme.Transparent, theme.Surface, theme.Control, theme.Primary);
         open.HorizontalAlignment = HorizontalAlignment.Stretch;
         open.VerticalAlignment = VerticalAlignment.Stretch;
         open.Click += (_, _) => Open();

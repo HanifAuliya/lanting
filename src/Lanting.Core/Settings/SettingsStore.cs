@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Lanting.Core.Localization;
 using Lanting.Core.Location;
 
 namespace Lanting.Core.Settings;
@@ -6,6 +7,9 @@ namespace Lanting.Core.Settings;
 /// <summary>Pengaturan yang bisa diubah dari jendela Pengaturan. Disimpan sebagai JSON.</summary>
 public sealed record LantingSettings
 {
+    /// <summary>Bahasa tampilan. Baru berlaku setelah Lanting dimulai ulang.</summary>
+    public AppLanguage Language { get; init; } = AppLanguage.Indonesian;
+
     /// <summary>Warna latar island.</summary>
     public IslandBackground Background { get; init; } = IslandBackground.Translucent;
 
@@ -58,6 +62,11 @@ public sealed record LantingSettings
     /// <summary>Pemberitahuan perangkat tersambung dan terputus.</summary>
     public bool ConnectionNotifications { get; init; } = true;
 
+    /// <summary>Periksa GitHub secara berkala lalu pasang versi baru tanpa bertanya (hanya versi installer).</summary>
+    public bool AutoUpdate { get; init; } = true;
+
+    /// <summary>Batas "baterai lemah" dalam persen.</summary>
+
     /// <summary>Batas "baterai lemah" dalam persen.</summary>
     public int LowBatteryPercent { get; init; } = 20;
 
@@ -68,6 +77,7 @@ public sealed record LantingSettings
     public LantingSettings Normalize() => this with
     {
         LowBatteryPercent = Math.Clamp(LowBatteryPercent, 5, 50),
+        Language = Enum.IsDefined(Language) ? Language : AppLanguage.Indonesian,
         Background = Enum.IsDefined(Background) ? Background : IslandBackground.Translucent,
         Mode = Enum.IsDefined(Mode) ? Mode : IslandMode.Notch,
         BatteryIcon = Enum.IsDefined(BatteryIcon) ? BatteryIcon : BatteryIconStyle.Battery

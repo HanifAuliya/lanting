@@ -102,6 +102,9 @@ internal sealed class SettingsPreviews : IDisposable
 
     public Border LaptopBattery { get; }
 
+    /// <summary><c>false</c> di PC tanpa baterai: bagian baterai laptop di Pengaturan disembunyikan.</summary>
+    public bool HasLaptopBattery => _laptopBattery.Current is not null;
+
     public Border Prayer { get; } = Card(new Grid());
 
     public Border Devices { get; } = Card(new Grid());
@@ -157,13 +160,13 @@ internal sealed class SettingsPreviews : IDisposable
     {
         if (!_store.Current.ShowWeather)
         {
-            Weather.Child = Text("Cuaca sedang dimatikan.", 13, Subtext);
+            Weather.Child = Text(T("Cuaca sedang dimatikan.", "Weather is turned off."), 13, Subtext);
             return;
         }
 
         if (_weather.Latest is not { } report)
         {
-            Weather.Child = _weatherLoading ? Text("Memuat cuaca...", 13, Subtext) : WeatherFailed();
+            Weather.Child = _weatherLoading ? Text(T("Memuat cuaca...", "Loading weather..."), 13, Subtext) : WeatherFailed();
             return;
         }
 
@@ -176,15 +179,15 @@ internal sealed class SettingsPreviews : IDisposable
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         words.Children.Add(Text($"{Math.Round(report.TemperatureC)}°C  {report.Description}", 16, bold: true));
         words.Children.Add(Text($"{report.Place} · Open-Meteo", 12, Subtext));
-        var updated = Text($"Diperbarui {ClockTicker.Time(report.FetchedAt.LocalDateTime)}", 12, Subtext);
+        var updated = Text($"{T("Diperbarui", "Updated")} {ClockTicker.Time(report.FetchedAt.LocalDateTime)}", 12, Subtext);
         Weather.Child = Columns(14, 1, icon, words, Badge(updated, Raised));
     }
 
     private Grid WeatherFailed()
     {
-        var message = Text("Cuaca belum bisa dimuat. Cek koneksi internet.", 13, Subtext);
+        var message = Text(T("Cuaca belum bisa dimuat. Cek koneksi internet.", "Couldn't load the weather. Check your internet connection."), 13, Subtext);
         message.VerticalAlignment = VerticalAlignment.Center;
-        var retry = new Button { Content = "Coba lagi" };
+        var retry = new Button { Content = T("Coba lagi", "Try again") };
         retry.Click += (_, _) => LoadWeather();
         return Columns(12, 0, message, retry);
     }
@@ -229,7 +232,7 @@ internal sealed class SettingsPreviews : IDisposable
             Child = Columns(12, 1, art, song, _lyric),
         };
 
-        var heading = Text("Lagu di island", 13, Subtext);
+        var heading = Text(T("Lagu di island", "Song on the island"), 13, Subtext);
         heading.VerticalAlignment = VerticalAlignment.Center;
         var stack = new StackPanel();
         stack.Children.Add(Columns(12, 0, heading, Badge(_songState, TealTint)));
@@ -286,9 +289,9 @@ internal sealed class SettingsPreviews : IDisposable
 
     private void ShowSong(NowPlaying? song)
     {
-        _songState.Text = song is null ? "Tidak ada lagu" : song.IsPlaying ? "Sedang diputar" : "Dijeda";
-        _songTitle.Text = song?.Title ?? "Belum ada lagu";
-        _songArtist.Text = song is null ? "Putar lagu untuk melihatnya di sini" : song.Artist;
+        _songState.Text = song is null ? T("Tidak ada lagu", "No song") : song.IsPlaying ? T("Sedang diputar", "Playing") : T("Dijeda", "Paused");
+        _songTitle.Text = song?.Title ?? T("Belum ada lagu", "No song yet");
+        _songArtist.Text = song is null ? T("Putar lagu untuk melihatnya di sini", "Play a song to see it here") : song.Artist;
         _songArtist.Visibility = _songArtist.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _lyric.Text = song?.Lyric ?? string.Empty;
         if (!ReferenceEquals(_artBytes, song?.Thumbnail))
@@ -333,9 +336,11 @@ internal sealed class SettingsPreviews : IDisposable
         _batteryPill.Visibility = battery is null ? Visibility.Collapsed : Visibility.Visible;
         _batteryState.Text = battery switch
         {
-            null => "Tidak ada baterai laptop, jadi ikonnya tidak tampil di dashboard.",
-            { PluggedIn: true } => "Charger tersambung",
-            _ => "Memakai baterai",
+            null => T(
+                "Tidak ada baterai laptop, jadi ikonnya tidak tampil di dashboard.",
+                "No laptop battery, so the icon isn't shown on the dashboard."),
+            { PluggedIn: true } => T("Charger tersambung", "Charger connected"),
+            _ => T("Memakai baterai", "On battery"),
         };
     }
 
@@ -343,7 +348,9 @@ internal sealed class SettingsPreviews : IDisposable
     {
         if (_prayer.Today() is not { } schedule)
         {
-            Prayer.Child = Text("Lokasi belum diketahui. Pilih kota di atas, atau sambungkan internet lalu buka halaman Sholat di dashboard.", 13, Subtext);
+            Prayer.Child = Text(T(
+                "Lokasi belum diketahui. Pilih kota di atas, atau sambungkan internet lalu buka halaman Sholat di dashboard.",
+                "Location unknown. Choose a city above, or connect to the internet and open the Prayer page on the dashboard."), 13, Subtext);
             return;
         }
 
@@ -357,7 +364,7 @@ internal sealed class SettingsPreviews : IDisposable
             // Setelah Isya, waktu berikutnya adalah Subuh besok.
             var isNext = time.Name == schedule.Next.Name;
             var tomorrow = isNext && schedule.Next.Time.Date > schedule.Now.Date;
-            var note = !isNext ? string.Empty : tomorrow ? "Besok" : "Berikutnya";
+            var note = !isNext ? string.Empty : tomorrow ? T("Besok", "Tomorrow") : T("Berikutnya", "Next");
             var cell = PrayerCell(isNext ? schedule.Next : time, note);
             Grid.SetColumn(cell, times.ColumnDefinitions.Count);
             times.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -399,7 +406,9 @@ internal sealed class SettingsPreviews : IDisposable
         var devices = DeviceList.Merge(_inputs.Devices, _battery.Devices).Where(d => d.Connected).ToList();
         if (devices.Count == 0)
         {
-            Devices.Child = Text("Tidak ada keyboard, mouse, atau perangkat Bluetooth yang tersambung.", 13, Subtext);
+            Devices.Child = Text(T(
+                "Tidak ada keyboard, mouse, atau perangkat Bluetooth yang tersambung.",
+                "No keyboard, mouse, or Bluetooth device connected."), 13, Subtext);
             return;
         }
 

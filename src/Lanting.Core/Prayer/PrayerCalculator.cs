@@ -21,12 +21,12 @@ public sealed record PrayerTime(PrayerName Name, DateTime Time)
     public string Label => Name switch
     {
         PrayerName.Imsak => "Imsak",
-        PrayerName.Subuh => "Subuh",
-        PrayerName.Terbit => "Terbit",
-        PrayerName.Dzuhur => "Dzuhur",
-        PrayerName.Ashar => "Ashar",
+        PrayerName.Subuh => T("Subuh", "Fajr"),
+        PrayerName.Terbit => T("Terbit", "Sunrise"),
+        PrayerName.Dzuhur => T("Dzuhur", "Dhuhr"),
+        PrayerName.Ashar => T("Ashar", "Asr"),
         PrayerName.Maghrib => "Maghrib",
-        _ => "Isya",
+        _ => T("Isya", "Isha"),
     };
 }
 

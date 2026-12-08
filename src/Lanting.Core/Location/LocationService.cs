@@ -106,7 +106,7 @@ public sealed class LocationService
             return [];
         }
 
-        var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name.Trim())}&count=8&language=id&format=json";
+        var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name.Trim())}&count=8&language={T("id", "en")}&format=json";
         var result = await _http.GetFromJsonAsync<GeocodingResult>(url, cancellationToken).ConfigureAwait(false);
         return
         [

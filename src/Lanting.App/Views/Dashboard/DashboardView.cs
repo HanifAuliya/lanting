@@ -58,11 +58,11 @@ internal sealed class DashboardView
         var devices = new DevicesPage(theme, battery, inputs, settings);
         var apps = new AppsPage(theme);
 
-        _tabs.Add(new Tab("Musik", "\uEC4F", media.Page));
-        _tabs.Add(new Tab("Cuaca", "\uE753", _weather.Root, _weather.Refresh));
-        _tabs.Add(new Tab("Sholat", PrayerView.Glyph, prayerPage.Root, prayerPage.Refresh));
-        _tabs.Add(new Tab("Perangkat", "\uE772", devices.Root, devices.Refresh));
-        _tabs.Add(new Tab("Aplikasi", "\uE71D", apps.Root, apps.Refresh));
+        _tabs.Add(new Tab(T("Musik", "Music"), "\uEC4F", media.Page));
+        _tabs.Add(new Tab(T("Cuaca", "Weather"), "\uE753", _weather.Root, _weather.Refresh));
+        _tabs.Add(new Tab(T("Sholat", "Prayer"), PrayerView.Glyph, prayerPage.Root, prayerPage.Refresh));
+        _tabs.Add(new Tab(T("Perangkat", "Devices"), "\uE772", devices.Root, devices.Refresh));
+        _tabs.Add(new Tab(T("Aplikasi", "Apps"), "\uE71D", apps.Root, apps.Refresh));
 
         var pages = new Grid { Width = PageWidth, Height = PageHeight };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
@@ -103,7 +103,7 @@ internal sealed class DashboardView
 
         _batteryIndicator = new LaptopBatteryIndicator(theme.Primary);
 
-        var settingsButton = RoundButton(theme, "\uE713", "Pengaturan", TabSize + 6, IconSize);
+        var settingsButton = RoundButton(theme, "\uE713", T("Pengaturan", "Settings"), TabSize + 6, IconSize);
         settingsButton.VerticalAlignment = VerticalAlignment.Center;
         settingsButton.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
@@ -128,7 +128,7 @@ internal sealed class DashboardView
         Root = root;
 
         theme.Changed += (_, _) => PaintTabs();
-        // LANTING_SMOKE_TAB=Sholat (dsb.) membuka menu itu dulu, untuk screenshot tes.
+        // LANTING_SMOKE_TAB=Sholat (nama menu dalam bahasa yang dipakai) membuka menu itu dulu, untuk screenshot tes.
         var start = Environment.GetEnvironmentVariable("LANTING_SMOKE_TAB");
         Select(_tabs.FirstOrDefault(t => t.Name.Equals(start, StringComparison.OrdinalIgnoreCase)) ?? _tabs[0], animate: false);
         ShowTime(DateTime.Now);
