@@ -27,14 +27,14 @@ Nama **Lanting** diambil dari *rumah lanting*, rumah rakit terapung khas Banjar:
 
 Dibuat supaya tetap ringan:
 
-- ðŸª¶ **CPU 0% saat diam.** Semua berbasis event, tanpa polling.
-- âš¡ **Animasi spring 60 fps** yang dijalankan GPU (Windows Composition).
-- ðŸŽ¯ **Target RAM idle di bawah 60 MB.**
-- ðŸ™ˆ **Sembunyi otomatis** saat game, video, atau presentasi layar penuh.
+- **CPU 0% saat diam.** Semua berbasis event, tanpa polling.
+- **Animasi spring 60 fps** yang dijalankan GPU (Windows Composition).
+- **Target RAM idle di bawah 60 MB.**
+- **Sembunyi otomatis** saat game, video, atau presentasi layar penuh.
 
 ## Fitur
 
-### ðŸ˜Š Wajah yang hidup
+### Wajah yang hidup
 
 Saat tidak ada lagu, island menampilkan sepasang mata bercahaya yang bergantian dengan jam. Matanya bernapas, berkedip, melirik, mengikuti kursor, kadang penasaran atau melompat kecil. Ekspresinya mengikuti keadaan laptop: senang, ngantuk, tidur, cemas saat baterai lemah, merah saat hampir habis, hijau saat penuh.
 
@@ -44,7 +44,7 @@ Saat tidak ada lagu, island menampilkan sepasang mata bercahaya yang bergantian 
   <img src="docs/screenshots/wajah-biasa.png" width="300" alt="Wajah biasa" />
 </p>
 
-### ðŸ§­ Dashboard
+### Dashboard
 
 Diamkan kursor sebentar di atas pil, dan dashboard terbuka. Ada menu ikon di atas, dan setiap menu membuka satu halaman.
 
@@ -57,7 +57,7 @@ Diamkan kursor sebentar di atas pil, dan dashboard terbuka. Ada menu ikon di ata
 
 Ditambah halaman **ðŸŽµ Musik**: gambar album dengan cahaya warnanya, judul, **lirik sinkron**, dan tombol sebelumnya / putar / berikutnya. Bekerja dengan Spotify, YouTube Music, browser, dan Media Player.
 
-### ðŸ”” Notifikasi di island
+### Notifikasi di island
 
 Pesan WhatsApp (aplikasi maupun WhatsApp Web) dan Discord muncul langsung di island; klik untuk membuka aplikasinya. Saat masuk waktu sholat, island ikut mengingatkan.
 
@@ -69,7 +69,7 @@ Pesan WhatsApp (aplikasi maupun WhatsApp Web) dan Discord muncul langsung di isl
 
 Island juga memberi tahu saat charger dicolok atau dicabut, keyboard/mouse Bluetooth tersambung atau terputus, dan saat baterai mulai lemah.
 
-### ðŸŽ¨ Mengikuti Windows
+### Mengikuti Windows
 
 Terang atau gelap mengikuti tema Windows, dengan warna aksen Windows. Latarnya agak transparan, atau bisa diganti ke solid / hitam pekat di Pengaturan.
 
@@ -77,7 +77,7 @@ Terang atau gelap mengikuti tema Windows, dengan warna aksen Windows. Latarnya a
   <img src="docs/screenshots/dashboard-sholat-terang.png" width="620" alt="Dashboard dengan tema terang" />
 </p>
 
-### âš™ï¸ Dan lainnya
+### Dan lainnya
 
 - **Dua bentuk**: **Notch** yang menempel di tepi atas layar, atau **Dynamic** yang melayang sedikit di bawahnya.
 - **Pengaturan** lewat tombol âš™ï¸ di dashboard, ikon di system tray, atau klik kanan pil.
