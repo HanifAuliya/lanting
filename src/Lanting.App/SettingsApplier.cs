@@ -29,8 +29,7 @@ internal sealed class SettingsApplier : IDisposable
     private readonly IdleView _idle;
     private readonly MessageModule _messages;
     private readonly DispatcherQueue _dispatcher;
-    private FullscreenWatcher? _fullscreen;
-    private bool _fullscreenNow;
+    private ForegroundWatcher? _foreground;
     private Lanting.Core.Location.GeoLocation? _city;
 
     public SettingsApplier(
@@ -63,12 +62,11 @@ internal sealed class SettingsApplier : IDisposable
         Apply(store.Current);
     }
 
-    /// <summary>Mulai mengikuti aplikasi layar penuh (butuh window island yang sudah ada).</summary>
-    public void Attach(FullscreenWatcher fullscreen)
+    /// <summary>Mulai mengikuti window yang di-maximize atau layar penuh (butuh window island yang sudah ada).</summary>
+    public void Attach(ForegroundWatcher foreground)
     {
-        _fullscreen = fullscreen;
-        _fullscreen.Changed += OnFullscreenChanged;
-        _fullscreenNow = FullscreenWatcher.IsFullscreenNow();
+        _foreground = foreground;
+        _foreground.Changed += OnForegroundChanged;
         Apply(_store.Current);
     }
 
@@ -76,26 +74,22 @@ internal sealed class SettingsApplier : IDisposable
     {
         _store.Changed -= OnChanged;
         _mediaView.LyricsPanelToggled -= OnLyricsPanelToggled;
-        if (_fullscreen is not null)
+        if (_foreground is not null)
         {
-            _fullscreen.Changed -= OnFullscreenChanged;
+            _foreground.Changed -= OnForegroundChanged;
         }
     }
 
     private void OnChanged(object? sender, LantingSettings settings) => _dispatcher.TryEnqueue(() => Apply(settings));
 
     private void OnLyricsPanelToggled(object? sender, bool visible) => _store.Update(s => s with { ShowLyricsPanel = visible });
-    private void OnFullscreenChanged(object? sender, bool fullscreen)
-    {
-        _fullscreenNow = fullscreen;
-        StartupLog.Write(fullscreen ? "Aplikasi layar penuh terdeteksi." : "Layar penuh selesai.");
-        Apply(_store.Current);
-    }
+    private void OnForegroundChanged(object? sender, EventArgs e) => Apply(_store.Current);
 
     private void Apply(LantingSettings settings)
     {
         _stateMachine.UpdateOptions(new IslandOptions { ShowWhenIdle = settings.ShowWhenIdle });
-        _stateMachine.OnFullscreenChanged(settings.HideInFullscreen && _fullscreenNow);
+        _stateMachine.OnFullscreenChanged(settings.HideInFullscreen && _foreground is { IsFullscreen: true });
+        _stateMachine.OnMaximizedChanged(_foreground is { IsMaximized: true });
         _media.LyricsEnabled = settings.ShowLyrics;
         _dashboard.SetWeatherEnabled(settings.ShowWeather);
         _dashboard.SetBatteryStyle(settings.BatteryIcon, settings.ShowBatteryPercent);
