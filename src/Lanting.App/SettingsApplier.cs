@@ -88,8 +88,8 @@ internal sealed class SettingsApplier : IDisposable
     private void Apply(LantingSettings settings)
     {
         _stateMachine.UpdateOptions(new IslandOptions { ShowWhenIdle = settings.ShowWhenIdle });
-        _stateMachine.OnFullscreenChanged(settings.HideInFullscreen && _foreground is { IsFullscreen: true });
-        _stateMachine.OnMaximizedChanged(_foreground is { IsMaximized: true });
+        _stateMachine.OnFullscreenChanged(_foreground is { IsFullscreen: true });
+        _stateMachine.OnMaximizedChanged(settings.TuckWhenMaximized && _foreground is { IsMaximized: true });
         _media.LyricsEnabled = settings.ShowLyrics;
         _dashboard.SetWeatherEnabled(settings.ShowWeather);
         _dashboard.SetBatteryStyle(settings.BatteryIcon, settings.ShowBatteryPercent);
