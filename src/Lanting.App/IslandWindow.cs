@@ -122,7 +122,8 @@ internal sealed partial class IslandWindow : Window
 
     private void ShowContent(IslandContent? content)
     {
-        var paused = content?.Payload is NowPlaying { IsPlaying: false};
+        // Lagu yang dijeda: pil kecil kembali ke mata, tapi dashboard tetap menampilkan lagu supaya bisa diputar lagi.
+        var paused = content?.Payload is NowPlaying { IsPlaying: false };
         var view = content is null || paused ? _idle : _views.First(v => v.CanShow(content));
         if (!ReferenceEquals(view, _activeView))
         {

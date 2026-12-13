@@ -38,6 +38,8 @@ internal sealed class MediaView : IIslandView
 
     // Pil kecil lebih lebar saat lagu punya lirik, supaya satu baris lirik muat.
     private const double LyricsCompactWidth = 340;
+
+    // Tanpa lirik, pil kecil bergantian menampilkan judul dan artis selama ini.
     private static readonly TimeSpan CompactSwapInterval = TimeSpan.FromSeconds(4);
 
     // Lebar tiga tombol: 38 + 10 + 44 + 10 + 38. Kolom lirik mulai tepat setelahnya, sejajar dengan bar progres.
@@ -240,10 +242,11 @@ internal sealed class MediaView : IIslandView
         _progressTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _progressTimer.IsRepeating = false;
         _progressTimer.Tick += (_, _) => ShowProgress();
+
         _compactSwapTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _compactSwapTimer.Interval = CompactSwapInterval;
         _compactSwapTimer.IsRepeating = true;
-        _compactSwapTimer.Tick += (_, _ ) =>
+        _compactSwapTimer.Tick += (_, _) =>
         {
             _compactShowsArtist = !_compactShowsArtist;
             ShowCompactText();
@@ -313,7 +316,8 @@ internal sealed class MediaView : IIslandView
 
     public bool CanShow(IslandContent content) => content.Payload is NowPlaying;
 
-    public void SetCompactOnScreen(bool onScreen) {
+    public void SetCompactOnScreen(bool onScreen)
+    {
         _visualizer.SetOnScreen(onScreen);
         _compactOnScreen = onScreen;
         ShowCompactText();
@@ -401,13 +405,14 @@ internal sealed class MediaView : IIslandView
             StartupLog.Write(song.HasLyrics ? "Media: lirik tersedia." : "Media: tanpa lirik.");
         }
 
+        // Lagu baru selalu mulai dari judul, dengan hitungan 4 detik yang baru.
         if (newTrack)
         {
             _compactShowsArtist = false;
             _compactSwapTimer.Stop();
         }
 
-        ShowCompactText();
+        ShowCompactText(newTrack);
 
         var subline = string.IsNullOrEmpty(song.Album) || song.Album == song.Title ? song.AppName : $"{song.AppName} · {song.Album}";
         if (newTrack || subline != _subline.Text)
