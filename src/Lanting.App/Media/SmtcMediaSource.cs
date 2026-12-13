@@ -83,6 +83,11 @@ internal sealed class SmtcMediaSource : IMediaSource, IMediaControls
 
     public Task PreviousAsync() => SendAsync(s => s.TrySkipPreviousAsync().AsTask(), "previous");
 
+    // Posisi dari pemutar dihitung dari StartTime (biasanya nol), jadi tambahkan StartTime-nya.
+    public Task SeekAsync(TimeSpan position) => SendAsync(
+        s => s.TryChangePlaybackPositionAsync((s.GetTimelineProperties().StartTime + position).Ticks).AsTask(),
+        "seek");
+
     private async Task SendAsync(Func<Session, Task<bool>> command, string name)
     {
         Session? session;
