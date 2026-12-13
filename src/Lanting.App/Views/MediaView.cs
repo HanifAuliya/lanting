@@ -37,6 +37,7 @@ internal sealed class MediaView : IIslandView
 
     // Pil kecil lebih lebar saat lagu punya lirik, supaya satu baris lirik muat.
     private const double LyricsCompactWidth = 340;
+    private static readonly TimeSpan CompactSwapInterval = TimeSpan.FromSeconds(4);
 
     // Lebar tiga tombol: 38 + 10 + 44 + 10 + 38. Kolom lirik mulai tepat setelahnya, sejajar dengan bar progres.
     private const double ControlsWidth = 140;
@@ -76,6 +77,9 @@ internal sealed class MediaView : IIslandView
     private readonly Border _progressFill;
     private readonly FrameworkElement _progressRow;
     private readonly DispatcherQueueTimer _progressTimer;
+    private readonly DispatcherQueueTimer _compactSwapTimer;
+    private bool _compactShowsArtist;
+    private bool _compactOnScreen;
     private PlaybackProgress? _progress;
     private bool _pageOnScreen;
     private bool _lyricsPanelVisible = true;
@@ -216,6 +220,14 @@ internal sealed class MediaView : IIslandView
         _progressTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _progressTimer.IsRepeating = false;
         _progressTimer.Tick += (_, _) => ShowProgress();
+        _compactSwapTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _compactSwapTimer.Interval = CompactSwapInterval;
+        _compactSwapTimer.IsRepeating = true;
+        _compactSwapTimer.Tick += (_, _ ) =>
+        {
+            _compactShowsArtist = !_compactShowsArtist;
+            ShowCompactText();
+        };
 
         // Dua baris grid supaya lirik dua baris terpotong, bukan menimpa tombol.
         var details = new Grid { RowSpacing = 6 };
@@ -281,7 +293,11 @@ internal sealed class MediaView : IIslandView
 
     public bool CanShow(IslandContent content) => content.Payload is NowPlaying;
 
-    public void SetCompactOnScreen(bool onScreen) => _visualizer.SetOnScreen(onScreen);
+    public void SetCompactOnScreen(bool onScreen) {
+        _visualizer.SetOnScreen(onScreen);
+        _compactOnScreen = onScreen;
+        ShowCompactText();
+    }
 
     /// <summary>Dari pengaturan: visualizer bergerak atau tidak.</summary>
     public void SetVisualizerEnabled(bool enabled) => _visualizer.SetEnabled(enabled);
@@ -365,13 +381,13 @@ internal sealed class MediaView : IIslandView
             StartupLog.Write(song.HasLyrics ? "Media: lirik tersedia." : "Media: tanpa lirik.");
         }
 
-        // Baris lirik menggantikan judul di pil kecil dan nama pemutar di halaman Musik.
-        var compactText = song.Lyric ?? song.Title;
-        if (newTrack || compactText != _compactTitle.Text)
+        if (newTrack)
         {
-            _compactTitle.Text = compactText;
-            Motion.Pop(_compactTitle);
+            _compactShowsArtist = false;
+            _compactSwapTimer.Stop();
         }
+
+        ShowCompactText();
 
         var subline = string.IsNullOrEmpty(song.Album) || song.Album == song.Title ? song.AppName : $"{song.AppName} · {song.Album}";
         if (newTrack || subline != _subline.Text)
@@ -399,6 +415,41 @@ internal sealed class MediaView : IIslandView
         if (!ReferenceEquals(song.Thumbnail, previous?.Thumbnail) || previous is null)
         {
             _ = LoadThumbnailAsync(song.Thumbnail);
+        }
+    }
+
+    /// <summary>Pil kecil: baris lirik bila ada; tanpa lirik, judul dan artis bergantian.</summary>
+    private void ShowCompactText(bool newTrack = false)
+    {
+        if (_song is not { } song)
+        {
+            _compactSwapTimer.Stop();
+            return;
+        }
+
+        var alternate = song.Lyric is null && !string.IsNullOrEmpty(song.Artist);
+        if (!alternate)
+        {
+            _compactShowsArtist = false;
+        }
+
+        var text = song.Lyric ?? (_compactShowsArtist ? song.Artist : song.Title);
+        if (newTrack || text != _compactTitle.Text)
+        {
+            _compactTitle.Text = text;
+            Motion.Pop(_compactTitle);
+        }
+
+        if (alternate && _compactOnScreen)
+        {
+            if (!_compactSwapTimer.IsRunning)
+            {
+                _compactSwapTimer.Start();
+            }
+        }
+        else
+        {
+            _compactSwapTimer.Stop();
         }
     }
 
