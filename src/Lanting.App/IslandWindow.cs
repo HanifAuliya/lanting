@@ -2,6 +2,7 @@ using Lanting.App.Shell;
 using Lanting.App.Views;
 using Lanting.App.Views.Dashboard;
 using Lanting.Core.Island;
+using Lanting.Core.Media;
 using Lanting.Core.Settings;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
@@ -121,7 +122,8 @@ internal sealed partial class IslandWindow : Window
 
     private void ShowContent(IslandContent? content)
     {
-        var view = content is null ? _idle : _views.First(v => v.CanShow(content));
+        var paused = content?.Payload is NowPlaying { IsPlaying: false};
+        var view = content is null || paused ? _idle : _views.First(v => v.CanShow(content));
         if (!ReferenceEquals(view, _activeView))
         {
             _compactHost.Children.Clear();
@@ -138,7 +140,7 @@ internal sealed partial class IslandWindow : Window
             Motion.Pop(view.Compact);
         }
 
-        if (content is not null)
+        if (content is not null && !paused)
         {
             view.Show(content);
         }
