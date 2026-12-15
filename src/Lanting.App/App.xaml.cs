@@ -29,7 +29,7 @@ public partial class App : Application
 {
     private Mutex? _singleInstance;
     private ServiceProvider? _services;
-    private FullscreenWatcher? _fullscreen;
+    private ForegroundWatcher? _foreground;
     private SettingsWindow? _settingsWindow;
     private bool _shuttingDown;
     // Menghentikan pengecekan pembaruan berkala saat Lanting keluar.
@@ -78,6 +78,7 @@ public partial class App : Application
             window.ExitRequested += async (_, _) => await ShutdownAsync();
             window.SettingsRequested += (_, _) => OpenSettings();
             window.Activate();
+            window.EnsureTopmost();
             StartupLog.Write("Window aktif.");
 
             var tray = _services.GetRequiredService<TrayMenu>();
@@ -86,8 +87,8 @@ public partial class App : Application
 
             _services.GetRequiredService<FaceSignals>().Start();
 
-            _fullscreen = new FullscreenWatcher(window, WindowNative.GetWindowHandle(window));
-            _services.GetRequiredService<SettingsApplier>().Attach(_fullscreen);
+            _foreground = new ForegroundWatcher(window, WindowNative.GetWindowHandle(window));
+            _services.GetRequiredService<SettingsApplier>().Attach(_foreground);
 
             _services.GetRequiredService<MediaModule>().LyricsFailed += (_, e) => StartupLog.Write($"Lirik gagal dicari: {e.Message}");
 
@@ -343,8 +344,8 @@ public partial class App : Application
         StartupLog.Write(installerPath is not null ? "Keluar untuk memasang pembaruan." : restart ? "Mulai ulang." : "Keluar.");
         _updateLoop.Cancel();
         _settingsWindow?.Close();
-        _fullscreen?.Dispose();
-        _fullscreen = null;
+        _foreground?.Dispose();
+        _foreground = null;
         if (_services is not null)
         {
             // Jendela island ditutup dulu dengan rapi. Tanpa ini, Exit() membongkar jendela yang timer dan ikon tray-nya

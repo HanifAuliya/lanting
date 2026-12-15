@@ -22,8 +22,8 @@ public sealed record LantingSettings
     /// <summary>Tampilkan pil kecil walau tidak ada lagu.</summary>
     public bool ShowWhenIdle { get; init; } = true;
 
-    /// <summary>Sembunyikan island saat game, video, atau presentasi layar penuh.</summary>
-    public bool HideInFullscreen { get; init; } = true;
+    /// <summary>Pil kecil masuk ke tepi atas (tinggal garis tipis) saat window aktif di-maximize.</summary>
+    public bool TuckWhenMaximized { get; init; } = true;
 
     /// <summary>Cari dan tampilkan lirik (judul lagu dikirim ke lrclib.net).</summary>
     public bool ShowLyrics { get; init; } = true;

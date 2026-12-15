@@ -9,6 +9,12 @@ public enum IslandState
     /// <summary>Pil kecil di tengah atas.</summary>
     Compact,
 
+    /// <summary>
+    /// Pil masuk ke tepi atas layar, tinggal garis tipis, karena window aktif sedang di-maximize.
+    /// Hover di garis itu tetap membuka pil.
+    /// </summary>
+    Peek,
+
     /// <summary>Pil besar saat di-hover atau diklik.</summary>
     Expanded,
 

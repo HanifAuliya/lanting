@@ -112,6 +112,47 @@ public class IslandStateMachineTests
     }
 
     [Fact]
+    public void Maximized_window_tucks_the_pill_and_hover_still_opens_it()
+    {
+        using var machine = new IslandStateMachine(_options, _time);
+
+        machine.OnMaximizedChanged(true);
+        Assert.Equal(IslandState.Peek, machine.State);
+
+        machine.OnPointerEntered();
+        Assert.Equal(IslandState.Expanded, machine.State);
+
+        machine.OnPointerExited();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(IslandState.Peek, machine.State);
+
+        machine.OnMaximizedChanged(false);
+        Assert.Equal(IslandState.Compact, machine.State);
+    }
+
+    [Fact]
+    public void Notification_still_shows_over_a_maximized_window()
+    {
+        using var machine = new IslandStateMachine(_options, _time);
+        machine.OnMaximizedChanged(true);
+
+        machine.OnContentChanged(new IslandContent("battery", "low", IslandPriority.Alert, Duration: TimeSpan.FromSeconds(3)));
+
+        Assert.Equal(IslandState.Notification, machine.State);
+    }
+
+    [Fact]
+    public void Fullscreen_wins_over_maximized()
+    {
+        using var machine = new IslandStateMachine(_options, _time);
+        machine.OnMaximizedChanged(true);
+
+        machine.OnFullscreenChanged(true);
+
+        Assert.Equal(IslandState.Hidden, machine.State);
+    }
+
+    [Fact]
     public void StateChanged_fires_once_per_real_change()
     {
         using var machine = new IslandStateMachine(_options, _time);

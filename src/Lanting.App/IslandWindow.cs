@@ -25,6 +25,9 @@ internal sealed partial class IslandWindow : Window
     // Island menempel langsung ke tepi atas layar.
     private const double TopMargin = 0;
 
+    // Tebal garis pegangan di tengah garis Peek.
+    private const double PeekHandleHeight = 2;
+
     // Kira-kira waktu spring selesai; setelah itu window boleh mengecil ke bentuk pil tanpa memotong pantulannya.
     private static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(500);
 
@@ -43,6 +46,7 @@ internal sealed partial class IslandWindow : Window
     private readonly Grid _compactHost;
     private readonly Grid _expandedHost;
     private readonly Grid _notificationHost;
+    private readonly Border _peekHandle;
     private IIslandView? _activeView;
     private IslandState _appliedState;
     private IslandShape _shape;
@@ -66,7 +70,7 @@ internal sealed partial class IslandWindow : Window
         _dashboard.SettingsRequested += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
         _views = [.. views, _idle];
 
-        (_root, _pill, _compactHost, _expandedHost, _notificationHost) = BuildContent();
+        (_root, _pill, _compactHost, _expandedHost, _notificationHost, _peekHandle) = BuildContent();
         Content = _root;
 
         // Latar window benar-benar transparan; yang terlihat hanya pil.
@@ -90,8 +94,9 @@ internal sealed partial class IslandWindow : Window
         // Mata mengikuti kursor relatif ke tengah pil kecil.
         _idle.Face.Anchor = () => _chrome.Anchor(_animator.TopGap + (IslandShape.Compact.Height / 2));
         PillAnimator.SetRevealed(_expandedHost, _stateMachine.State == IslandState.Expanded);
-        PillAnimator.SetRevealed(_compactHost, _stateMachine.State != IslandState.Expanded);
+        PillAnimator.SetRevealed(_compactHost, ShowsCompact(_stateMachine.State));
         PillAnimator.SetRevealed(_notificationHost, false);
+        PillAnimator.SetRevealed(_peekHandle, _stateMachine.State == IslandState.Peek);
         _chrome.Place(IslandShape.Max.Width, IslandShape.Max.Height, TopMargin);
         _shape = initial;
         SetRegion(initial, settled: true);
@@ -180,12 +185,17 @@ internal sealed partial class IslandWindow : Window
         var notification = state == IslandState.Notification && _notificationHost.Children.Count > 0;
         _animator.Reveal(_expandedHost, state == IslandState.Expanded);
         _animator.Reveal(_notificationHost, notification);
-        _animator.Reveal(_compactHost, state != IslandState.Expanded && !notification);
-        _activeView?.SetCompactOnScreen(state != IslandState.Expanded && !notification);
+        _animator.Reveal(_peekHandle, state == IslandState.Peek);
+        var compact = ShowsCompact(state) && !notification;
+        _animator.Reveal(_compactHost, compact);
+        _activeView?.SetCompactOnScreen(compact);
     }
 
+    /// <summary>Isi pil kecil terlihat kecuali saat pil terbuka atau tinggal garis tipis (Peek).</summary>
+    private static bool ShowsCompact(IslandState state) => state is not (IslandState.Expanded or IslandState.Peek);
+
     private IslandShape ShapeFor(IslandState state) =>
-        state is IslandState.Expanded or IslandState.Notification
+        state is IslandState.Expanded or IslandState.Notification or IslandState.Peek
             ? IslandShape.For(state)
             : IslandShape.Compact with { Width = _compactWidth };
 
@@ -216,6 +226,9 @@ internal sealed partial class IslandWindow : Window
         _chrome.SetRegion(area.Width, area.Height + gap, gap > 0 ? 0 : shape.Ear, (_shape.Width, _shape.Height + gap));
     }
 
+    /// <summary>Pastikan island tetap di atas window lain; dipanggil setelah window aktif.</summary>
+    public void EnsureTopmost() => _chrome.EnsureTopmost();
+
     /// <summary>Dari pengaturan: bentuk notch atau dynamic.</summary>
     public void SetMode(IslandMode mode)
     {
@@ -232,6 +245,7 @@ internal sealed partial class IslandWindow : Window
         _compactHost.Margin = margin;
         _expandedHost.Margin = margin;
         _notificationHost.Margin = margin;
+        _peekHandle.Margin = PeekHandleMargin();
         SetRegion(_shape, settled: false);
         _settleTimer.Stop();
         _settleTimer.Start();
@@ -245,7 +259,11 @@ internal sealed partial class IslandWindow : Window
         _animator.SetColors(_theme.Fill, _theme.Outline);
     }
 
-    private (Canvas Root, Grid Pill, Grid CompactHost, Grid ExpandedHost, Grid NotificationHost) BuildContent()
+    /// <summary>Pegangan berada di tengah garis Peek secara vertikal, di bawah celah atas bila mode Dynamic.</summary>
+    private Thickness PeekHandleMargin() =>
+        new(0, _animator.TopGap + ((IslandShape.Peek.Height - PeekHandleHeight) / 2), 0, 0);
+
+    private (Canvas Root, Grid Pill, Grid CompactHost, Grid ExpandedHost, Grid NotificationHost, Border PeekHandle) BuildContent()
     {
         // Wadah isi pil kecil: rata tengah atas, persis di bawah clip Compact.
         var compactHost = new Grid
@@ -272,6 +290,19 @@ internal sealed partial class IslandWindow : Window
             VerticalAlignment = VerticalAlignment.Top,
         };
 
+        // Garis kecil kontras di tengah garis Peek: latar pil bisa sewarna dengan tab browser (misalnya hitam di tema gelap),
+        // jadi tanpa ini garis Peek tidak terlihat.
+        var peekHandle = new Border
+        {
+            Width = 40,
+            Height = PeekHandleHeight,
+            CornerRadius = new CornerRadius(PeekHandleHeight / 2),
+            Background = _theme.Secondary,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, (IslandShape.Peek.Height - PeekHandleHeight) / 2, 0, 0),
+        };
+
         // Pil selalu sebesar window; bentuk yang terlihat diatur oleh clip yang dianimasikan.
         var pill = new Grid
         {
@@ -282,6 +313,7 @@ internal sealed partial class IslandWindow : Window
         pill.Children.Add(expandedHost);
         pill.Children.Add(compactHost);
         pill.Children.Add(notificationHost);
+        pill.Children.Add(peekHandle);
 
         var settings = new MenuFlyoutItem { Text = T("Pengaturan", "Settings") };
         settings.Click += (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -304,7 +336,7 @@ internal sealed partial class IslandWindow : Window
         root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointer), handledEventsToo: true);
         root.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler(OnPointer), handledEventsToo: true);
 
-        return (root, pill, compactHost, expandedHost, notificationHost);
+        return (root, pill, compactHost, expandedHost, notificationHost, peekHandle);
     }
 
     private void OnPointer(object sender, PointerRoutedEventArgs e) => UpdatePointer();

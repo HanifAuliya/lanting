@@ -12,6 +12,9 @@ internal readonly record struct IslandShape(double Width, double Height, double 
     public static readonly IslandShape Compact = new(200, 34, 16);
     public static readonly IslandShape Notification = new(360, 64, 26);
 
+    /// <summary>Garis tipis yang tersisa saat window aktif di-maximize; cukup untuk di-hover.</summary>
+    public static readonly IslandShape Peek = new(140, 5, 4);
+
     /// <summary>Dashboard: baris menu di atas, lalu satu halaman (musik, cuaca, kontrol, perangkat, atau aplikasi).</summary>
     public static readonly IslandShape Expanded = new(560, 218, 30);
 
@@ -37,6 +40,7 @@ internal readonly record struct IslandShape(double Width, double Height, double 
     {
         IslandState.Expanded => Expanded,
         IslandState.Notification => Notification,
+        IslandState.Peek => Peek,
         _ => Compact,
     };
 

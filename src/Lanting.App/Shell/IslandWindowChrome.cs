@@ -152,5 +152,16 @@ internal sealed class IslandWindowChrome
         _visible = visible;
         // SW_SHOWNOACTIVATE: island muncul tanpa mencuri fokus dari app yang sedang dipakai.
         _ = ShowWindow(_hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+        if (visible)
+        {
+            EnsureTopmost();
+        }
     }
+
+    /// <summary>
+    /// Pasang ulang "selalu di atas" lewat Win32. IsAlwaysOnTop dari presenter kadang hilang saat startup
+    /// (misalnya dijalankan dengan F5), lalu pil tertutup window yang ter-maximize.
+    /// </summary>
+    public void EnsureTopmost() =>
+        _ = SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }

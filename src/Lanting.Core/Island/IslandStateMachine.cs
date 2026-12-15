@@ -12,6 +12,7 @@ public sealed class IslandStateMachine : IDisposable
     private IslandContent? _content;
     private bool _pointerOver;
     private bool _suppressed;
+    private bool _tucked;
     private ITimer? _collapseTimer;
     private ITimer? _expandTimer;
     private IslandState _state;
@@ -119,6 +120,9 @@ public sealed class IslandStateMachine : IDisposable
     /// <summary>Sembunyikan island saat game, video, atau presentasi fullscreen.</summary>
     public void OnFullscreenChanged(bool isFullscreen) => Update(() => _suppressed = isFullscreen);
 
+    /// <summary>Window aktif di-maximize: pil kecil masuk ke tepi atas (<see cref="IslandState.Peek"/>) supaya tidak menutupi isinya.</summary>
+    public void OnMaximizedChanged(bool isMaximized) => Update(() => _tucked = isMaximized);
+
     public void Dispose()
     {
         lock (_gate)
@@ -156,21 +160,21 @@ public sealed class IslandStateMachine : IDisposable
             return IslandState.Hidden;
         }
 
-        if (_content is null)
+        if (_content is null && !_options.ShowWhenIdle)
         {
-            if (!_options.ShowWhenIdle)
-            {
-                return IslandState.Hidden;
-            }
-
-            return _pointerOver ? IslandState.Expanded : IslandState.Compact;
+            return IslandState.Hidden;
         }
 
-        if (_content.IsNotification)
+        if (_content is { IsNotification: true })
         {
             return IslandState.Notification;
         }
 
-        return _pointerOver ? IslandState.Expanded : IslandState.Compact;
+        if (_pointerOver)
+        {
+            return IslandState.Expanded;
+        }
+
+        return _tucked ? IslandState.Peek : IslandState.Compact;
     }
 }

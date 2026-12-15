@@ -85,12 +85,12 @@ internal sealed class SettingsPages : IDisposable
                 settings.ShowWhenIdle,
                 on => _store.Update(s => s with { ShowWhenIdle = on })),
             Toggle(
-                T("Sembunyikan saat layar penuh", "Hide in full screen"),
+                T("Kecilkan saat window di-maximize", "Tuck away over maximized windows"),
                 T(
-                    "Island hilang selama game, video, atau presentasi layar penuh.",
-                    "The island disappears during full-screen games, videos, or presentations."),
-                settings.HideInFullscreen,
-                on => _store.Update(s => s with { HideInFullscreen = on })));
+                    "Pil tinggal garis tipis di tepi atas supaya tidak menutupi aplikasi. Matikan agar lirik tetap terlihat.",
+                    "The pill shrinks to a thin line at the top edge so it doesn't cover the app. Turn off to keep lyrics visible."),
+                settings.TuckWhenMaximized,
+                on => _store.Update(s => s with { TuckWhenMaximized = on })));
         return page;
     }
 
