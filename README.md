@@ -15,7 +15,7 @@ Lagu, cuaca, jadwal sholat, pesan masuk, dan baterai, semuanya dari satu pil kec
 
 <img src="docs/screenshots/dashboard-cuaca.png" width="620" alt="Dashboard Lanting di halaman Cuaca" />
 
-[**Unduh**](https://github.com/HanifAuliya/lanting/releases/latest) Â· [Fitur](#fitur) Â· [Pasang](#pasang) Â· [Build sendiri](#build-sendiri)
+[**Unduh**](https://github.com/HanifAuliya/lanting/releases/latest) · [Fitur](#fitur) · [Pasang](#pasang) · [Build sendiri](#build-sendiri)
 
 </div>
 
@@ -50,12 +50,12 @@ Diamkan kursor sebentar di atas pil, dan dashboard terbuka. Ada menu ikon di ata
 
 | | |
 | --- | --- |
-| <img src="docs/screenshots/dashboard-cuaca.png" alt="Halaman Cuaca" /> | **ðŸŒ¦ï¸ Cuaca**<br>Cuaca sekarang dengan warna sesuai cuacanya, suhu terasa, kelembapan, angin, dan perkiraan beberapa jam ke depan. |
-| <img src="docs/screenshots/dashboard-sholat.png" alt="Halaman Sholat" /> | **ðŸ•Œ Sholat**<br>Jadwal hari ini (Imsak sampai Isya) dihitung langsung di laptop dengan kriteria Kemenag, plus cincin hitung mundur ke waktu berikutnya. |
-| <img src="docs/screenshots/dashboard-perangkat.png" alt="Halaman Perangkat" /> | **âŒ¨ï¸ Perangkat**<br>Keyboard, mouse, dan perangkat Bluetooth yang tersambung beserta sisa baterainya, plus pengaturan notifikasi baterai. |
-| <img src="docs/screenshots/dashboard-aplikasi.png" alt="Halaman Aplikasi" /> | **ðŸš€ Aplikasi**<br>Pintasan cepat ke File Explorer, Unduhan, Kalkulator, Notepad, Task Manager, dan Setelan. |
+| <img src="docs/screenshots/dashboard-cuaca.png" alt="Halaman Cuaca" /> | **🌦️ Cuaca**<br>Cuaca sekarang dengan warna sesuai cuacanya, suhu terasa, kelembapan, angin, dan perkiraan beberapa jam ke depan. |
+| <img src="docs/screenshots/dashboard-sholat.png" alt="Halaman Sholat" /> | **🕌 Sholat**<br>Jadwal hari ini (Imsak sampai Isya) dihitung langsung di laptop dengan kriteria Kemenag, plus cincin hitung mundur ke waktu berikutnya. |
+| <img src="docs/screenshots/dashboard-perangkat.png" alt="Halaman Perangkat" /> | **⌨️ Perangkat**<br>Keyboard, mouse, dan perangkat Bluetooth yang tersambung beserta sisa baterainya, plus pengaturan notifikasi baterai. |
+| <img src="docs/screenshots/dashboard-aplikasi.png" alt="Halaman Aplikasi" /> | **🚀 Aplikasi**<br>Pintasan cepat ke File Explorer, Unduhan, Kalkulator, Notepad, Task Manager, dan Setelan. |
 
-Ditambah halaman **ðŸŽµ Musik**: gambar album dengan cahaya warnanya, judul, **lirik sinkron**, dan tombol sebelumnya / putar / berikutnya. Bekerja dengan Spotify, YouTube Music, browser, dan Media Player.
+Ditambah halaman **🎵 Musik**: gambar album dengan cahaya warnanya, judul, **lirik sinkron**, dan tombol sebelumnya / putar / berikutnya. Bekerja dengan Spotify, YouTube Music, browser, dan Media Player.
 
 ### Notifikasi di island
 
@@ -80,7 +80,7 @@ Terang atau gelap mengikuti tema Windows, dengan warna aksen Windows. Latarnya a
 ### Dan lainnya
 
 - **Dua bentuk**: **Notch** yang menempel di tepi atas layar, atau **Dynamic** yang melayang sedikit di bawahnya.
-- **Pengaturan** lewat tombol âš™ï¸ di dashboard, ikon di system tray, atau klik kanan pil.
+- **Pengaturan** lewat tombol ⚙️ di dashboard, ikon di system tray, atau klik kanan pil.
 - **Jalan otomatis** saat Windows menyala (bisa dimatikan).
 - **Dua bahasa**: Indonesia dan Inggris, dipilih di Pengaturan (berlaku setelah Lanting dimulai ulang).
 - **Update otomatis**: Lanting mengecek rilis baru di GitHub dan bisa memasangnya sendiri (versi installer).
@@ -150,8 +150,8 @@ docs/               # logo dan screenshot
    ```powershell
    git switch main
    git pull
-   git tag v0.7.0
-   git push origin v0.7.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 3. Workflow **release** otomatis membuat halaman Release berisi installer dan versi portable.
@@ -165,12 +165,13 @@ Build terbaru yang belum dirilis ada di tab **Actions**: pilih run terbaru, lalu
 
 | Versi | Isi |
 | --- | --- |
-| Milestone 1â€“6 (v0.1) | Fondasi, media lewat SMTC, animasi spring, lirik sinkron, baterai Bluetooth, installer |
+| Milestone 1–6 (v0.1) | Fondasi, media lewat SMTC, animasi spring, lirik sinkron, baterai Bluetooth, installer |
 | v0.2.0 | Menempel di atas layar, dashboard per menu, tema Windows, halaman Perangkat |
 | v0.3.0 | Jadwal sholat, menu ikon, bentuk Notch/Dynamic, wajah berekspresi |
 | v0.4.0 | Wajah lebih hidup, halaman Cuaca/Sholat/Perangkat/Aplikasi dirapikan |
 | v0.5.0 | Notifikasi WhatsApp (aplikasi & web) dan Discord |
 | v0.6.0 | Baterai laptop di dashboard, celah notch diperbaiki, Pengaturan dengan menu samping |
+| v0.7.0 | Update otomatis, bahasa Inggris, progres lagu bisa digeser, pil tipis di atas jendela maksimal, wajah saat lagu dijeda |
 
 </details>
 
@@ -187,5 +188,5 @@ Tidak ada data lain yang dikirim. Lirik dan cuaca bisa dimatikan di Pengaturan. 
 ---
 
 <div align="center">
-Dibuat dengan â˜• oleh <a href="https://github.com/HanifAuliya">Hanif Auliya</a>
+Dibuat dengan ☕ oleh <a href="https://github.com/HanifAuliya">Hanif Auliya</a>
 </div>
