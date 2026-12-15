@@ -37,4 +37,7 @@ public interface IMediaControls
     Task NextAsync();
 
     Task PreviousAsync();
+
+    /// <summary>Pindah ke posisi tertentu dari awal lagu (bar progres digeser).</summary>
+    Task SeekAsync(TimeSpan position);
 }

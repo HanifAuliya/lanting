@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
@@ -37,6 +38,9 @@ internal sealed class MediaView : IIslandView
 
     // Pil kecil lebih lebar saat lagu punya lirik, supaya satu baris lirik muat.
     private const double LyricsCompactWidth = 340;
+
+    // Tanpa lirik, pil kecil bergantian menampilkan judul dan artis selama ini.
+    private static readonly TimeSpan CompactSwapInterval = TimeSpan.FromSeconds(4);
 
     // Lebar tiga tombol: 38 + 10 + 44 + 10 + 38. Kolom lirik mulai tepat setelahnya, sejajar dengan bar progres.
     private const double ControlsWidth = 140;
@@ -75,8 +79,15 @@ internal sealed class MediaView : IIslandView
     private readonly TextBlock _total;
     private readonly Border _progressFill;
     private readonly FrameworkElement _progressRow;
+    private readonly FrameworkElement _progressTrack;
     private readonly DispatcherQueueTimer _progressTimer;
+    private readonly DispatcherQueueTimer _compactSwapTimer;
+    private bool _compactShowsArtist;
+    private bool _compactOnScreen;
     private PlaybackProgress? _progress;
+
+    // Posisi yang sedang digeser; null bila bar tidak sedang digeser.
+    private TimeSpan? _seekPreview;
     private bool _pageOnScreen;
     private bool _lyricsPanelVisible = true;
     private Color _artColor = DefaultAccent;
@@ -191,13 +202,28 @@ internal sealed class MediaView : IIslandView
             Children = { _progressFill },
         };
         track.SizeChanged += (_, _) => ShowProgress();
+        _progressTrack = track;
+
+        // Bar hanya setinggi 4 px; area tekannya dibuat lebih tinggi supaya mudah dikenai mouse.
+        // Background transparan wajib: tanpa background, Grid tidak menerima klik.
+        var seekArea = new Grid
+        {
+            Height = 16,
+            Background = theme.Transparent,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { track },
+        };
+        seekArea.PointerPressed += OnSeekPressed;
+        seekArea.PointerMoved += OnSeekMoved;
+        seekArea.PointerReleased += OnSeekReleased;
+        seekArea.PointerCaptureLost += OnSeekCaptureLost;
 
         var progressRow = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
         progressRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         progressRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         progressRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Place(progressRow, _elapsed, 0, 0);
-        Place(progressRow, track, 0, 1);
+        Place(progressRow, seekArea, 0, 1);
         Place(progressRow, _total, 0, 2);
         progressRow.Visibility = Visibility.Collapsed;
         _progressRow = progressRow;
@@ -216,6 +242,15 @@ internal sealed class MediaView : IIslandView
         _progressTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _progressTimer.IsRepeating = false;
         _progressTimer.Tick += (_, _) => ShowProgress();
+
+        _compactSwapTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _compactSwapTimer.Interval = CompactSwapInterval;
+        _compactSwapTimer.IsRepeating = true;
+        _compactSwapTimer.Tick += (_, _) =>
+        {
+            _compactShowsArtist = !_compactShowsArtist;
+            ShowCompactText();
+        };
 
         // Dua baris grid supaya lirik dua baris terpotong, bukan menimpa tombol.
         var details = new Grid { RowSpacing = 6 };
@@ -281,7 +316,12 @@ internal sealed class MediaView : IIslandView
 
     public bool CanShow(IslandContent content) => content.Payload is NowPlaying;
 
-    public void SetCompactOnScreen(bool onScreen) => _visualizer.SetOnScreen(onScreen);
+    public void SetCompactOnScreen(bool onScreen)
+    {
+        _visualizer.SetOnScreen(onScreen);
+        _compactOnScreen = onScreen;
+        ShowCompactText();
+    }
 
     /// <summary>Dari pengaturan: visualizer bergerak atau tidak.</summary>
     public void SetVisualizerEnabled(bool enabled) => _visualizer.SetEnabled(enabled);
@@ -365,13 +405,14 @@ internal sealed class MediaView : IIslandView
             StartupLog.Write(song.HasLyrics ? "Media: lirik tersedia." : "Media: tanpa lirik.");
         }
 
-        // Baris lirik menggantikan judul di pil kecil dan nama pemutar di halaman Musik.
-        var compactText = song.Lyric ?? song.Title;
-        if (newTrack || compactText != _compactTitle.Text)
+        // Lagu baru selalu mulai dari judul, dengan hitungan 4 detik yang baru.
+        if (newTrack)
         {
-            _compactTitle.Text = compactText;
-            Motion.Pop(_compactTitle);
+            _compactShowsArtist = false;
+            _compactSwapTimer.Stop();
         }
+
+        ShowCompactText(newTrack);
 
         var subline = string.IsNullOrEmpty(song.Album) || song.Album == song.Title ? song.AppName : $"{song.AppName} · {song.Album}";
         if (newTrack || subline != _subline.Text)
@@ -399,6 +440,41 @@ internal sealed class MediaView : IIslandView
         if (!ReferenceEquals(song.Thumbnail, previous?.Thumbnail) || previous is null)
         {
             _ = LoadThumbnailAsync(song.Thumbnail);
+        }
+    }
+
+    /// <summary>Pil kecil: baris lirik bila ada; tanpa lirik, judul dan artis bergantian.</summary>
+    private void ShowCompactText(bool newTrack = false)
+    {
+        if (_song is not { } song)
+        {
+            _compactSwapTimer.Stop();
+            return;
+        }
+
+        var alternate = song.Lyric is null && !string.IsNullOrEmpty(song.Artist);
+        if (!alternate)
+        {
+            _compactShowsArtist = false;
+        }
+
+        var text = song.Lyric ?? (_compactShowsArtist ? song.Artist : song.Title);
+        if (newTrack || text != _compactTitle.Text)
+        {
+            _compactTitle.Text = text;
+            Motion.Pop(_compactTitle);
+        }
+
+        if (alternate && _compactOnScreen)
+        {
+            if (!_compactSwapTimer.IsRunning)
+            {
+                _compactSwapTimer.Start();
+            }
+        }
+        else
+        {
+            _compactSwapTimer.Stop();
         }
     }
 
@@ -460,7 +536,7 @@ internal sealed class MediaView : IIslandView
         }
 
         _progressRow.Visibility = Visibility.Visible;
-        var position = progress.PositionAt(DateTimeOffset.UtcNow);
+        var position = _seekPreview ?? progress.PositionAt(DateTimeOffset.UtcNow);
         _elapsed.Text = Minutes(position);
         _total.Text = Minutes(progress.Duration);
         if (_progressFill.Parent is FrameworkElement track)
@@ -468,11 +544,78 @@ internal sealed class MediaView : IIslandView
             _progressFill.Width = track.ActualWidth * (position / progress.Duration);
         }
 
-        if (_pageOnScreen && progress.IsPlaying && position < progress.Duration)
+        // Selama digeser, bar mengikuti mouse, bukan jam.
+        if (_seekPreview is null && _pageOnScreen && progress.IsPlaying && position < progress.Duration)
         {
             _progressTimer.Interval = TimeSpan.FromMilliseconds(1000 - (position.TotalMilliseconds % 1000) + 20);
             _progressTimer.Start();
         }
+    }
+
+    private void OnSeekPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_progress is null)
+        {
+            return;
+        }
+
+        // Tangkap mouse supaya geseran tetap terbaca walaupun mouse keluar dari bar.
+        ((UIElement)sender).CapturePointer(e.Pointer);
+        PreviewSeek(e);
+        e.Handled = true;
+    }
+
+    private void OnSeekMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_seekPreview is not null)
+        {
+            PreviewSeek(e);
+            e.Handled = true;
+        }
+    }
+
+    // Pemutar baru diperintah saat mouse dilepas, bukan di setiap gerakan.
+    private async void OnSeekReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_seekPreview is not { } position || _progress is not { } progress)
+        {
+            return;
+        }
+
+        _seekPreview = null;
+        ((UIElement)sender).ReleasePointerCapture(e.Pointer);
+        e.Handled = true;
+
+        // Langsung tampilkan posisi baru; laporan dari pemutar nanti menggantikannya.
+        _progress = progress with { Position = position, At = DateTimeOffset.UtcNow };
+        ShowProgress();
+        await _controls.SeekAsync(position);
+    }
+
+    // Mouse lepas dari tangkapan tanpa dilepas di bar (misalnya dashboard menutup): batalkan.
+    private void OnSeekCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        if (_seekPreview is null)
+        {
+            return;
+        }
+
+        _seekPreview = null;
+        ShowProgress();
+    }
+
+    /// <summary>Posisi mouse di bar diubah jadi waktu lagu; bar dan angka waktu mengikuti.</summary>
+    private void PreviewSeek(PointerRoutedEventArgs e)
+    {
+        if (_progress is not { } progress || _progressTrack.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        var x = e.GetCurrentPoint(_progressTrack).Position.X;
+        var fraction = Math.Clamp(x / _progressTrack.ActualWidth, 0, 1);
+        _seekPreview = progress.Duration * fraction;
+        ShowProgress();
     }
 
     /// <summary>"3:07", atau "1:02:07" untuk yang lebih dari satu jam.</summary>
