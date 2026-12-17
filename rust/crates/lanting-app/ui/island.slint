@@ -254,17 +254,7 @@ export component Island inherits Window {
                         }
                     }
                 }
-                HorizontalLayout {
-                    width: 168px;
-                    alignment: end;
-                    Face {
-                        y: (parent.height - self.height) / 2;
-                        expression: root.expression;
-                        base-color: Theme.text;
-                        glow: Theme.dark;
-                        active: root.open;
-                    }
-                }
+                Rectangle { width: 168px; }
             }
 
             // Halaman Musik.
