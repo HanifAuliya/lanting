@@ -6,7 +6,7 @@ Lanting sedang dipindah dari C# + WinUI 3 ke Rust + [Slint](https://slint.dev), 
 
 ```
 crates/
-  lanting-core/   # logika tanpa UI: lirik (LRC), jadwal sholat
+  lanting-core/   # logika tanpa UI: lirik (LRC, LRCLIB, NetEase), jadwal sholat, lokasi, cuaca, cek update
   lanting-app/    # aplikasi Slint: pil jam di tengah atas layar
 ```
 
@@ -17,6 +17,7 @@ Butuh [Rust](https://rustup.rs) dan Visual Studio Build Tools (workload "Desktop
 ```powershell
 cd rust
 cargo test                     # tes unit
+cargo run -p lanting-core --example live   # coba semua layanan internet sungguhan
 cargo run --release            # jalankan pil
 ```
 
