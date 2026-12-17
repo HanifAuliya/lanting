@@ -41,6 +41,8 @@ jobs:
       - name: Smoke test (jalankan lanting.exe sungguhan)
         shell: pwsh
         run: |
+          # Buka dashboard langsung (seolah di-hover), supaya animasi dan daerah klik ikut dijalankan.
+          $env:LANTING_SMOKE_EXPANDED = '1'
           $p = Start-Process -FilePath target/release/lanting.exe -PassThru
           Start-Sleep -Seconds 8
           if ($p.HasExited) { throw "lanting.exe keluar sendiri dengan kode $($p.ExitCode)" }

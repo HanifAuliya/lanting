@@ -1,27 +1,110 @@
-// Pil Lanting dalam bentuk paling dasar: jam di pil hitam yang menempel di tepi atas layar.
-// Tahap berikutnya (lihat issue #31) menambah animasi, hover, dan dashboard.
+// Pil Lanting yang menempel di tepi atas layar.
+//
+// Window-nya selalu seukuran pil terbesar (ditambah ruang pantulan); yang berubah hanya ukuran pil di dalamnya.
+// Bagian transparen di luar pil tidak menangkap klik, karena Rust membatasi daerah window (SetWindowRgn).
+
+export enum Mode { hidden, compact, peek, expanded, notification }
+
+// Lengkungan cekung di sudut atas pil, supaya pil tampak menyatu dengan tepi layar.
+component Ear inherits Path {
+    in property <bool> mirrored;
+    viewbox-width: 1;
+    viewbox-height: 1;
+    // Kotak 1x1: tepi atas penuh, sisi dekat pil penuh, dan busur cekung di antaranya.
+    commands: mirrored ? "M 1 0 L 0 0 L 0 1 A 1 1 0 0 1 1 0 Z" : "M 0 0 L 1 0 L 1 1 A 1 1 0 0 0 0 0 Z";
+}
 
 export component Island inherits Window {
+    in property <Mode> mode: Mode.compact;
+    in property <length> pill-width: 200px;
+    in property <length> pill-height: 34px;
+    in property <length> radius: 16px;
     in property <string> time: "00:00";
+    in property <string> date: "";
+    in property <color> fill: #111418;
+
+    callback hover-changed(bool);
 
     title: "Lanting";
     no-frame: true;
     always-on-top: true;
     background: transparent;
-    width: 200px;
-    height: 36px;
+    // 560 x 218 (dashboard) ditambah 32 px di kiri, kanan, dan bawah untuk pantulan animasi.
+    width: 624px;
+    height: 250px;
 
-    Rectangle {
-        // Hanya sudut bawah yang membulat, karena pil menempel di tepi atas.
-        border-bottom-left-radius: 18px;
-        border-bottom-right-radius: 18px;
-        background: #111418;
+    private property <duration> spring: 420ms;
+    private property <length> ear: root.radius * 0.5;
 
+    pill := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        width: root.pill-width;
+        height: root.pill-height;
+        border-bottom-left-radius: root.radius;
+        border-bottom-right-radius: root.radius;
+        background: root.fill;
+        opacity: root.mode == Mode.hidden ? 0 : 1;
+        clip: true;
+
+        animate width, height, border-bottom-left-radius, border-bottom-right-radius { duration: root.spring; easing: ease-out-back; }
+        animate opacity { duration: 200ms; easing: ease-out; }
+
+        // Pil kecil: jam.
         Text {
             text: root.time;
             color: white;
             font-size: 15px;
             font-weight: 600;
+            opacity: root.mode == Mode.compact ? 1 : 0;
+            animate opacity { duration: 150ms; }
         }
+
+        // Dashboard: sementara jam besar dan tanggal; halaman-halamannya dipindah di tahap 6.
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            opacity: root.mode == Mode.expanded ? 1 : 0;
+            animate opacity { duration: 250ms; easing: ease-in; }
+
+            Text {
+                text: root.time;
+                color: white;
+                font-size: 44px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.date;
+                color: #ffffffa0;
+                font-size: 14px;
+                horizontal-alignment: center;
+            }
+        }
+
+        TouchArea {
+            changed has-hover => {
+                root.hover-changed(self.has-hover);
+            }
+        }
+    }
+
+    Ear {
+        x: pill.x - root.ear;
+        y: 0;
+        width: root.ear;
+        height: root.ear;
+        fill: root.fill;
+        opacity: pill.opacity;
+    }
+
+    Ear {
+        mirrored: true;
+        x: pill.x + pill.width;
+        y: 0;
+        width: root.ear;
+        height: root.ear;
+        fill: root.fill;
+        opacity: pill.opacity;
     }
 }
