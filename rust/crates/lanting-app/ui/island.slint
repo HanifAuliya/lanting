@@ -128,6 +128,12 @@ export component Island inherits Window {
 
     in-out property <int> tab: 0;
 
+    // Notifikasi sementara (pil sedang).
+    in property <string> notice-icon;
+    in property <string> notice-title;
+    in property <string> notice-detail;
+    in property <color> notice-tint: Theme.accent;
+
     // Wajah: Rust memilih ekspresinya.
     in property <Expression> expression;
     // Pil kecil tanpa lagu bergantian: wajah 8 detik, jam 4 detik.
@@ -213,6 +219,30 @@ export component Island inherits Window {
                 overflow: elide;
                 vertical-alignment: center;
                 max-width: 160px;
+            }
+        }
+
+        // Notifikasi: lencana ikon berwarna, judul, dan keterangan.
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 18px;
+            spacing: 12px;
+            opacity: root.mode == Mode.notification ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: 180ms; easing: ease-out; }
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 20px;
+                background: root.notice-tint.with-alpha(0.22);
+                Text { text: root.notice-icon; color: root.notice-tint; font-size: 19px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 1px;
+                Text { text: root.notice-title; color: Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                Text { text: root.notice-detail; color: Theme.muted; font-size: 11.5px; overflow: elide; }
             }
         }
 

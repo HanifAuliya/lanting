@@ -4,6 +4,8 @@
 #[cfg(windows)]
 mod smtc;
 #[cfg(windows)]
+mod tray;
+#[cfg(windows)]
 mod win32;
 
 use std::cell::RefCell;
@@ -21,6 +23,7 @@ use lanting_core::lang::Lang;
 use lanting_core::location::LocationService;
 use lanting_core::lyrics::{FallbackLyricsProvider, LrcLibClient, LyricsProvider, NetEaseClient};
 use lanting_core::media::MediaTracker;
+use lanting_core::notice::{BatteryWatch, Notice, NoticeQueue, due_prayer};
 use lanting_core::prayer::{PrayerName, prayer_times};
 use lanting_core::weather::{WeatherKind, WeatherReport, WeatherService, describe};
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
@@ -69,6 +72,13 @@ struct App {
     progress_timer: Timer,
     lyrics: Arc<dyn LyricsProvider>,
     face: FaceController,
+    notices: NoticeQueue,
+    /// Bangun saat notifikasi yang tampil habis waktunya.
+    notice_timer: Timer,
+    battery: BatteryWatch,
+    /// Bangun saat waktu sholat berikutnya (paling lama 30 menit sekali).
+    prayer_timer: Timer,
+    prayer_announced: Option<chrono::NaiveDateTime>,
     /// Bangun saat ekspresi sesaat berakhir.
     face_timer: Timer,
     /// Ekspresi tetap untuk tes (LANTING_SMOKE_FACE).
@@ -185,7 +195,7 @@ impl App {
             if let Some(island) = this.island.upgrade() {
                 show_media(&island, view.as_ref());
             }
-            let content = view.map(|_| ContentKind::Normal);
+            let content = this.content(view.is_some());
             this.machine.set_content(content)
         };
         Self::apply(app, changed);
@@ -227,11 +237,108 @@ impl App {
         }
     }
 
+    /// Notifikasi menang atas lagu; tanpa keduanya pil hanya menampilkan jam dan wajah.
+    fn content(&self, has_song: bool) -> Option<ContentKind> {
+        if self.notices.current().is_some() {
+            Some(ContentKind::Notification)
+        } else {
+            has_song.then_some(ContentKind::Normal)
+        }
+    }
+
+    fn push_notice(app: &Rc<RefCell<Self>>, notice: Notice) {
+        if app.borrow_mut().notices.push(notice, Instant::now()) {
+            Self::notice_changed(app);
+        }
+    }
+
+    /// Menampilkan notifikasi yang sekarang (atau kembali ke isi biasa) dan menjadwalkan akhirnya.
+    fn notice_changed(app: &Rc<RefCell<Self>>) {
+        let now = Instant::now();
+        let changed = {
+            let mut this = app.borrow_mut();
+            if let (Some(island), Some(notice)) = (this.island.upgrade(), this.notices.current()) {
+                show_notice(&island, notice);
+            }
+            let has_song = this.media.view(now).is_some();
+            let content = this.content(has_song);
+            this.machine.set_content(content)
+        };
+        Self::apply(app, changed);
+        let this = app.borrow();
+        match this.notices.next_deadline() {
+            Some(at) => {
+                let weak = Rc::downgrade(app);
+                this.notice_timer.start(
+                    TimerMode::SingleShot,
+                    at.saturating_duration_since(now),
+                    move || {
+                        if let Some(app) = weak.upgrade() {
+                            let changed = app.borrow_mut().notices.tick(Instant::now());
+                            if changed {
+                                Self::notice_changed(&app);
+                            }
+                        }
+                    },
+                );
+            }
+            None => this.notice_timer.stop(),
+        }
+    }
+
+    /// Memeriksa apakah waktu sholat baru masuk, lalu tidur sampai waktu berikutnya (paling lama 30 menit).
+    fn check_prayer(app: &Rc<RefCell<Self>>) {
+        let location = Arc::clone(&app.borrow().location);
+        std::thread::spawn(move || {
+            let place = location.get().ok();
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|app| {
+                    let mut wait = Duration::from_secs(30 * 60);
+                    if let Some(place) = place {
+                        if let Some(island) = app.borrow().island.upgrade() {
+                            island.set_prayer_place(place.place.to_uppercase().into());
+                        }
+                        let now = Local::now();
+                        let offset = f64::from(now.offset().local_minus_utc()) / 3600.0;
+                        let local = now.naive_local();
+                        let times =
+                            prayer_times(now.date_naive(), place.latitude, place.longitude, offset);
+                        let announced = app.borrow().prayer_announced;
+                        if let Some(notice) = due_prayer(&times, local, announced) {
+                            if let Notice::Prayer { time, .. } = notice {
+                                app.borrow_mut().prayer_announced = Some(time);
+                            }
+                            Self::push_notice(app, notice);
+                        }
+                        let next = lanting_core::prayer::next_prayer(
+                            local,
+                            place.latitude,
+                            place.longitude,
+                            offset,
+                        );
+                        if let Ok(until) = (next.time - local).to_std() {
+                            wait = wait.min(until + Duration::from_secs(1));
+                        }
+                    }
+                    app.borrow()
+                        .prayer_timer
+                        .start(TimerMode::SingleShot, wait, || with_app(App::check_prayer));
+                });
+            });
+        });
+    }
+
     /// Membaca baterai dan lama idle; dipanggil tiap 5 detik.
     fn sense_face(app: &Rc<RefCell<Self>>) {
         #[cfg(windows)]
         {
             let (battery_percent, plugged_in) = win32::power();
+            if let Some(percent) = battery_percent {
+                let notices = app.borrow_mut().battery.update(percent, plugged_in);
+                for notice in notices {
+                    Self::push_notice(app, notice);
+                }
+            }
             let state = FaceState {
                 battery_percent,
                 plugged_in,
@@ -381,6 +488,11 @@ fn main() -> Result<(), slint::PlatformError> {
         media: MediaTracker::new(Instant::now()),
         media_timer: Timer::default(),
         face: FaceController::new(),
+        notices: NoticeQueue::default(),
+        notice_timer: Timer::default(),
+        battery: BatteryWatch::default(),
+        prayer_timer: Timer::default(),
+        prayer_announced: None,
         face_timer: Timer::default(),
         face_forced: false,
         progress_timer: Timer::default(),
@@ -516,6 +628,23 @@ fn main() -> Result<(), slint::PlatformError> {
         app.borrow_mut().face_forced = true;
     }
     App::sense_face(&app);
+    App::check_prayer(&app);
+    // Tes: LANTING_SMOKE_NOTICE=low|critical|charger|prayer menampilkan satu notifikasi saat mulai.
+    if let Ok(kind) = std::env::var("LANTING_SMOKE_NOTICE") {
+        let notice = match kind.as_str() {
+            "low" => Notice::BatteryLow { percent: 18 },
+            "critical" => Notice::BatteryCritical { percent: 7 },
+            "charger" => Notice::Charger {
+                plugged: true,
+                percent: 64,
+            },
+            _ => Notice::Prayer {
+                name: PrayerName::Ashar,
+                time: Local::now().naive_local(),
+            },
+        };
+        App::push_notice(&app, notice);
+    }
     let face_sense = Timer::default();
     face_sense.start(TimerMode::Repeated, Duration::from_secs(5), || {
         with_app(App::sense_face)
@@ -524,6 +653,10 @@ fn main() -> Result<(), slint::PlatformError> {
     // Jam: bangun tepat saat menit berganti, tidak tiap detik, supaya CPU tetap 0% saat diam.
     let clock = Rc::new(Timer::default());
     schedule_tick(&clock, island.as_weak());
+
+    // Ikon tray hidup selama event loop berjalan.
+    #[cfg(windows)]
+    let _tray = tray::create();
 
     slint::run_event_loop()
 }
@@ -690,6 +823,77 @@ fn show_prayers(island: &Island, place: &lanting_core::location::GeoLocation) {
         ((local - start).num_seconds() as f32 / total).clamp(0.0, 1.0)
     });
     island.set_next_prayer_fraction(fraction);
+}
+
+fn show_notice(island: &Island, notice: &Notice) {
+    let (icon, title, detail, tint) = match notice {
+        Notice::Charger {
+            plugged: true,
+            percent,
+        } => (
+            "⚡",
+            "Mengecas".to_string(),
+            format!("Baterai {percent}%"),
+            slint::Color::from_rgb_u8(0x34, 0xd3, 0x99),
+        ),
+        Notice::Charger {
+            plugged: false,
+            percent,
+        } => (
+            "🔌",
+            "Charger dicabut".to_string(),
+            format!("Baterai {percent}%"),
+            slint::Color::from_rgb_u8(0x9c, 0xa3, 0xaf),
+        ),
+        Notice::BatteryLow { percent } => (
+            "🪫",
+            "Baterai lemah".to_string(),
+            format!("Tinggal {percent}%, colok charger"),
+            slint::Color::from_rgb_u8(0xf5, 0xb0, 0x0b),
+        ),
+        Notice::BatteryCritical { percent } => (
+            "🪫",
+            "Baterai hampir habis".to_string(),
+            format!("Tinggal {percent}%, segera colok charger"),
+            slint::Color::from_rgb_u8(0xef, 0x44, 0x44),
+        ),
+        Notice::Prayer { name, time } => {
+            let place = island.get_prayer_place().to_string();
+            let when = time.format("%H:%M").to_string();
+            let detail = if place.is_empty() {
+                when
+            } else {
+                format!("{when} · {}", title_case(&place))
+            };
+            (
+                "🕌",
+                format!("Waktu {}", prayer_label(*name)),
+                detail,
+                island.global::<Theme>().get_accent(),
+            )
+        }
+    };
+    island.set_notice_icon(icon.into());
+    island.set_notice_title(title.into());
+    island.set_notice_detail(detail.into());
+    island.set_notice_tint(tint);
+}
+
+/// "BANJARMASIN" -> "Banjarmasin".
+fn title_case(text: &str) -> String {
+    text.split(' ')
+        .map(|w| {
+            let mut c = w.chars();
+            c.next()
+                .map(|f| {
+                    f.to_uppercase()
+                        .chain(c.flat_map(char::to_lowercase))
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+        .collect::<Vec<String>>()
+        .join(" ")
 }
 
 fn expression(face: Face) -> Expression {
