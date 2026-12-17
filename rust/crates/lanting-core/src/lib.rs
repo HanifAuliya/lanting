@@ -3,6 +3,7 @@
 
 pub mod clock;
 pub mod http;
+pub mod island;
 pub mod lang;
 pub mod location;
 pub mod lyrics;

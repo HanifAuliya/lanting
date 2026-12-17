@@ -7,7 +7,7 @@ Lanting sedang dipindah dari C# + WinUI 3 ke Rust + [Slint](https://slint.dev), 
 ```
 crates/
   lanting-core/   # logika tanpa UI: lirik (LRC, LRCLIB, NetEase), jadwal sholat, lokasi, cuaca, cek update
-  lanting-app/    # aplikasi Slint: pil jam di tengah atas layar
+  lanting-app/    # aplikasi Slint: pil di tepi atas layar, dashboard saat di-hover, sembunyi saat layar penuh
 ```
 
 ## Menjalankan
@@ -21,4 +21,6 @@ cargo run -p lanting-core --example live   # coba semua layanan internet sungguh
 cargo run --release            # jalankan pil
 ```
 
-Pil versi Release memakai renderer software Slint: sekitar 18 MB RAM dan CPU 0% saat diam.
+Pil versi Release memakai renderer software Slint: sekitar 19 MB RAM dan CPU 0% saat diam.
+
+`LANTING_SMOKE_EXPANDED=1` membuka dashboard langsung tanpa hover (dipakai CI).
