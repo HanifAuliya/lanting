@@ -7,6 +7,7 @@ pub mod island;
 pub mod lang;
 pub mod location;
 pub mod lyrics;
+pub mod media;
 pub mod prayer;
 pub mod update;
 pub mod weather;

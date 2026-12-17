@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod smtc;
+#[cfg(windows)]
 mod win32;
 
 use std::cell::RefCell;
@@ -9,7 +11,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use chrono::{Local, Timelike};
-use lanting_core::island::{IslandOptions, IslandState, IslandStateMachine};
+use std::sync::Arc;
+
+use lanting_core::http::UreqClient;
+use lanting_core::island::{ContentKind, IslandOptions, IslandState, IslandStateMachine};
+use lanting_core::lyrics::{FallbackLyricsProvider, LrcLibClient, LyricsProvider, NetEaseClient};
+use lanting_core::media::MediaTracker;
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
 
 slint::include_modules!();
@@ -49,6 +56,14 @@ struct App {
     deadline: Timer,
     /// Mengecilkan daerah klik setelah animasi selesai.
     settle: Timer,
+    media: MediaTracker,
+    /// Bangun saat baris lirik berganti atau pencarian lirik dimulai.
+    media_timer: Timer,
+    /// Menggerakkan bar progres sekali per detik, hanya selama dashboard terbuka dan lagu diputar.
+    progress_timer: Timer,
+    lyrics: Arc<dyn LyricsProvider>,
+    #[cfg(windows)]
+    controls: Option<smtc::Controls>,
     #[cfg(windows)]
     hwnd: Option<windows_sys::Win32::Foundation::HWND>,
 }
@@ -62,6 +77,7 @@ impl App {
     }
 
     fn show(app: &Rc<RefCell<Self>>, state: IslandState) {
+        Self::schedule_media(app, Instant::now());
         let this = app.borrow();
         let Some(island) = this.island.upgrade() else {
             return;
@@ -115,6 +131,73 @@ impl App {
                 px(left + width),
                 px(h.min(WINDOW_HEIGHT)),
             );
+        }
+    }
+
+    /// Perbarui tampilan lagu, isi island, dan timer lirik setelah keadaan media berubah.
+    fn refresh_media(app: &Rc<RefCell<Self>>) {
+        let now = Instant::now();
+        let query = app.borrow_mut().media.tick(now);
+        if let Some((query, generation)) = query {
+            // Cari lirik di thread lain; hasilnya dikirim balik ke thread UI.
+            let provider = Arc::clone(&app.borrow().lyrics);
+            std::thread::spawn(move || {
+                let result = provider.find(&query).map_err(|_| ());
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_app(|app| {
+                        if app.borrow_mut().media.lyrics_found(generation, result) {
+                            App::refresh_media(app);
+                        }
+                    });
+                });
+            });
+        }
+
+        let changed = {
+            let mut this = app.borrow_mut();
+            let view = this.media.view(now);
+            if let Some(island) = this.island.upgrade() {
+                show_media(&island, view.as_ref());
+            }
+            let content = view.map(|_| ContentKind::Normal);
+            this.machine.set_content(content)
+        };
+        Self::apply(app, changed);
+        Self::schedule_media(app, now);
+    }
+
+    fn schedule_media(app: &Rc<RefCell<Self>>, now: Instant) {
+        let this = app.borrow();
+        match this.media.next_deadline(now) {
+            Some(at) => this.media_timer.start(
+                TimerMode::SingleShot,
+                at.saturating_duration_since(now),
+                || {
+                    with_app(App::refresh_media);
+                },
+            ),
+            None => this.media_timer.stop(),
+        }
+
+        let expanded = this.machine.state() == IslandState::Expanded;
+        let playing = this
+            .media
+            .view(now)
+            .is_some_and(|v| v.song.is_playing && v.progress.is_some());
+        if expanded && playing {
+            if !this.progress_timer.running() {
+                this.progress_timer
+                    .start(TimerMode::Repeated, Duration::from_secs(1), || {
+                        with_app(|app| {
+                            let this = app.borrow();
+                            if let Some(island) = this.island.upgrade() {
+                                show_media(&island, this.media.view(Instant::now()).as_ref());
+                            }
+                        });
+                    });
+            }
+        } else {
+            this.progress_timer.stop();
         }
     }
 
@@ -175,6 +258,12 @@ fn main() -> Result<(), slint::PlatformError> {
         machine: IslandStateMachine::new(options),
         deadline: Timer::default(),
         settle: Timer::default(),
+        media: MediaTracker::new(Instant::now()),
+        media_timer: Timer::default(),
+        progress_timer: Timer::default(),
+        lyrics: lyrics_provider(),
+        #[cfg(windows)]
+        controls: None,
         #[cfg(windows)]
         hwnd: win32::hwnd(window),
     }));
@@ -225,6 +314,53 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    APP.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&app)));
+
+    #[cfg(windows)]
+    {
+        let controls = smtc::start(|event| {
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|app| {
+                    let now = Instant::now();
+                    let changed = match event {
+                        smtc::MediaEvent::Changed(song) => {
+                            app.borrow_mut().media.on_changed(song, now)
+                        }
+                        smtc::MediaEvent::Timeline(timeline) => {
+                            app.borrow_mut().media.on_timeline(timeline, now)
+                        }
+                    };
+                    if changed {
+                        App::refresh_media(app);
+                    }
+                });
+            });
+        });
+        let send = |command: smtc::Command| {
+            let controls = controls.clone();
+            move || controls.send(command)
+        };
+        island.on_play_pause(send(smtc::Command::PlayPause));
+        island.on_next(send(smtc::Command::Next));
+        island.on_previous(send(smtc::Command::Previous));
+        island.on_seek(move |fraction| {
+            with_app(|app| {
+                let this = app.borrow();
+                let duration = this
+                    .media
+                    .view(Instant::now())
+                    .and_then(|v| v.progress)
+                    .map(|(_, d)| d);
+                if let (Some(duration), Some(controls)) = (duration, &this.controls) {
+                    controls.send(smtc::Command::Seek(
+                        duration.mul_f32(fraction.clamp(0.0, 1.0)),
+                    ));
+                }
+            });
+        });
+        app.borrow_mut().controls = Some(controls);
+    }
+
     if smoke_expanded {
         let changed = app.borrow_mut().machine.pointer_entered(Instant::now());
         App::apply(&app, changed);
@@ -235,6 +371,48 @@ fn main() -> Result<(), slint::PlatformError> {
     schedule_tick(&clock, island.as_weak());
 
     slint::run_event_loop()
+}
+
+thread_local! {
+    // Keadaan aplikasi untuk kabar yang datang dari thread lain lewat invoke_from_event_loop.
+    static APP: RefCell<Option<Rc<RefCell<App>>>> = const { RefCell::new(None) };
+}
+
+fn with_app(f: impl FnOnce(&Rc<RefCell<App>>)) {
+    if let Some(app) = APP.with(|cell| cell.borrow().clone()) {
+        f(&app);
+    }
+}
+
+/// LRCLIB lalu NetEase, dengan 50 hasil terakhir diingat.
+fn lyrics_provider() -> Arc<dyn LyricsProvider> {
+    let http = Arc::new(UreqClient::new(env!("CARGO_PKG_VERSION")));
+    Arc::new(FallbackLyricsProvider::new(vec![
+        Box::new(LrcLibClient::new(Arc::clone(&http))),
+        Box::new(NetEaseClient::new(http)),
+    ]))
+}
+
+fn show_media(island: &Island, view: Option<&lanting_core::media::MediaView>) {
+    island.set_has_song(view.is_some());
+    let Some(view) = view else { return };
+    island.set_song_title(view.song.title.as_str().into());
+    island.set_song_artist(view.song.artist.as_str().into());
+    island.set_playing(view.song.is_playing);
+    island.set_lyric(view.lyric.as_deref().unwrap_or_default().into());
+    island.set_next_lyric(view.next_lyric.as_deref().unwrap_or_default().into());
+    island.set_has_progress(view.progress.is_some());
+    if let Some((position, duration)) = view.progress {
+        island.set_progress(position.as_secs_f32() / duration.as_secs_f32().max(1.0));
+        island.set_position_text(minutes(position).into());
+        island.set_duration_text(minutes(duration).into());
+    }
+}
+
+/// 3:07
+fn minutes(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 fn update_clock(island: &Island) {

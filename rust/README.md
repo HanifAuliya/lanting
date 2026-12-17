@@ -7,7 +7,7 @@ Lanting sedang dipindah dari C# + WinUI 3 ke Rust + [Slint](https://slint.dev), 
 ```
 crates/
   lanting-core/   # logika tanpa UI: lirik (LRC, LRCLIB, NetEase), jadwal sholat, lokasi, cuaca, cek update
-  lanting-app/    # aplikasi Slint: pil di tepi atas layar, dashboard saat di-hover, sembunyi saat layar penuh
+  lanting-app/    # aplikasi Slint: pil di tepi atas layar, lagu + lirik dari Windows (SMTC), dashboard saat di-hover
 ```
 
 ## Menjalankan
