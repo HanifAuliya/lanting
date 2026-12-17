@@ -14,6 +14,7 @@ use chrono::{Local, Timelike};
 use std::sync::Arc;
 
 use lanting_core::clock::SystemClock;
+use lanting_core::face::{Expression as Face, FaceController, FaceState};
 use lanting_core::http::UreqClient;
 use lanting_core::island::{ContentKind, IslandOptions, IslandState, IslandStateMachine};
 use lanting_core::lang::Lang;
@@ -67,6 +68,11 @@ struct App {
     /// Menggerakkan bar progres sekali per detik, hanya selama dashboard terbuka dan lagu diputar.
     progress_timer: Timer,
     lyrics: Arc<dyn LyricsProvider>,
+    face: FaceController,
+    /// Bangun saat ekspresi sesaat berakhir.
+    face_timer: Timer,
+    /// Ekspresi tetap untuk tes (LANTING_SMOKE_FACE).
+    face_forced: bool,
     location: Arc<Location>,
     weather: Arc<Weather>,
     #[cfg(windows)]
@@ -85,6 +91,16 @@ impl App {
 
     fn show(app: &Rc<RefCell<Self>>, state: IslandState) {
         Self::schedule_media(app, Instant::now());
+        let was_open = app
+            .borrow()
+            .island
+            .upgrade()
+            .is_some_and(|i| i.get_mode() == Mode::Expanded);
+        if was_open && state == IslandState::Compact {
+            // Dashboard baru ditutup: senang sebentar.
+            let changed = app.borrow_mut().face.cheer(Instant::now());
+            Self::face_changed(app, changed);
+        }
         if state == IslandState::Expanded {
             Self::refresh_page(app);
         }
@@ -211,6 +227,49 @@ impl App {
         }
     }
 
+    /// Membaca baterai dan lama idle; dipanggil tiap 5 detik.
+    fn sense_face(app: &Rc<RefCell<Self>>) {
+        #[cfg(windows)]
+        {
+            let (battery_percent, plugged_in) = win32::power();
+            let state = FaceState {
+                battery_percent,
+                plugged_in,
+                idle: win32::idle_time(),
+                hour: Local::now().hour(),
+            };
+            let changed = app.borrow_mut().face.update(state, Instant::now());
+            Self::face_changed(app, changed);
+        }
+    }
+
+    /// Menampilkan ekspresi baru dan menjadwalkan akhir ekspresi sesaat.
+    fn face_changed(app: &Rc<RefCell<Self>>, changed: Option<Face>) {
+        let this = app.borrow();
+        if this.face_forced {
+            return;
+        }
+        if let (Some(face), Some(island)) = (changed, this.island.upgrade()) {
+            island.set_expression(expression(face));
+        }
+        match this.face.next_deadline() {
+            Some(at) => {
+                let weak = Rc::downgrade(app);
+                this.face_timer.start(
+                    TimerMode::SingleShot,
+                    at.saturating_duration_since(Instant::now()),
+                    move || {
+                        if let Some(app) = weak.upgrade() {
+                            let changed = app.borrow_mut().face.tick(Instant::now());
+                            Self::face_changed(&app, changed);
+                        }
+                    },
+                );
+            }
+            None => this.face_timer.stop(),
+        }
+    }
+
     /// Halaman yang sedang dibuka diperbarui setiap kali dashboard terbuka atau tab berganti.
     /// Tema juga dibaca ulang di sini, jadi perubahan tema Windows langsung terlihat saat dashboard dibuka.
     fn refresh_page(app: &Rc<RefCell<Self>>) {
@@ -321,6 +380,9 @@ fn main() -> Result<(), slint::PlatformError> {
         settle: Timer::default(),
         media: MediaTracker::new(Instant::now()),
         media_timer: Timer::default(),
+        face: FaceController::new(),
+        face_timer: Timer::default(),
+        face_forced: false,
         progress_timer: Timer::default(),
         lyrics: lyrics_provider(Arc::clone(&http)),
         location: Arc::clone(&location),
@@ -437,6 +499,27 @@ fn main() -> Result<(), slint::PlatformError> {
         let changed = app.borrow_mut().machine.pointer_entered(Instant::now());
         App::apply(&app, changed);
     }
+
+    // Wajah: baterai dan lama idle dibaca tiap 5 detik (murah, tanpa menggambar ulang bila tidak berubah).
+    if let Ok(forced) = std::env::var("LANTING_SMOKE_FACE") {
+        island.set_expression(match forced.to_lowercase().as_str() {
+            "happy" => Expression::Happy,
+            "surprised" => Expression::Surprised,
+            "sleepy" => Expression::Sleepy,
+            "asleep" => Expression::Asleep,
+            "worried" => Expression::Worried,
+            "alarm" => Expression::Alarm,
+            "full" => Expression::Full,
+            "charging" => Expression::Charging,
+            _ => Expression::Neutral,
+        });
+        app.borrow_mut().face_forced = true;
+    }
+    App::sense_face(&app);
+    let face_sense = Timer::default();
+    face_sense.start(TimerMode::Repeated, Duration::from_secs(5), || {
+        with_app(App::sense_face)
+    });
 
     // Jam: bangun tepat saat menit berganti, tidak tiap detik, supaya CPU tetap 0% saat diam.
     let clock = Rc::new(Timer::default());
@@ -607,6 +690,20 @@ fn show_prayers(island: &Island, place: &lanting_core::location::GeoLocation) {
         ((local - start).num_seconds() as f32 / total).clamp(0.0, 1.0)
     });
     island.set_next_prayer_fraction(fraction);
+}
+
+fn expression(face: Face) -> Expression {
+    match face {
+        Face::Neutral => Expression::Neutral,
+        Face::Happy => Expression::Happy,
+        Face::Surprised => Expression::Surprised,
+        Face::Sleepy => Expression::Sleepy,
+        Face::Asleep => Expression::Asleep,
+        Face::Worried => Expression::Worried,
+        Face::Alarm => Expression::Alarm,
+        Face::Full => Expression::Full,
+        Face::Charging => Expression::Charging,
+    }
 }
 
 /// "Kamis, 17 Desember".

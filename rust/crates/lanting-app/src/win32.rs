@@ -308,3 +308,37 @@ fn read_dword(key: &str, value: &str) -> Option<u32> {
     };
     (status == 0).then_some(data)
 }
+
+/// Baterai laptop (persen, atau `None` bila tidak ada baterai) dan apakah charger tersambung.
+pub fn power() -> (Option<u8>, bool) {
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    // SAFETY: struct lokal yang diisi oleh Windows.
+    let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    if unsafe { GetSystemPowerStatus(&mut status) } == 0 {
+        return (None, false);
+    }
+    // BatteryFlag 128 = tidak ada baterai, 255 = tidak diketahui; persen 255 = tidak diketahui.
+    let has_battery = status.BatteryFlag & 128 == 0
+        && status.BatteryFlag != 255
+        && status.BatteryLifePercent <= 100;
+    (
+        has_battery.then_some(status.BatteryLifePercent),
+        status.ACLineStatus == 1,
+    )
+}
+
+/// Lama sejak sentuhan keyboard/mouse terakhir.
+pub fn idle_time() -> std::time::Duration {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut info = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: struct lokal dengan cbSize yang benar.
+    if unsafe { GetLastInputInfo(&mut info) } == 0 {
+        return std::time::Duration::ZERO;
+    }
+    let now = unsafe { GetTickCount() };
+    std::time::Duration::from_millis(u64::from(now.wrapping_sub(info.dwTime)))
+}
