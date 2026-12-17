@@ -1,17 +1,87 @@
-// Pil Lanting yang menempel di tepi atas layar.
+// Pil Lanting yang menempel di tepi atas layar, dan dashboard yang terbuka saat pil di-hover.
 //
 // Window-nya selalu seukuran pil terbesar (ditambah ruang pantulan); yang berubah hanya ukuran pil di dalamnya.
-// Bagian transparen di luar pil tidak menangkap klik, karena Rust membatasi daerah window (SetWindowRgn).
+// Bagian transparan di luar pil tidak menangkap klik, karena Rust membatasi daerah window (SetWindowRgn).
 
 export enum Mode { hidden, compact, peek, expanded, notification }
+
+export struct HourItem { time: string, icon: string, temp: string }
+export struct PrayerItem { name: string, time: string, next: bool, passed: bool }
+
+// Warna yang dipakai semua bagian, mengikuti tema Windows (terang/gelap) dan warna aksennya.
+export global Theme {
+    in property <bool> dark: true;
+    in property <color> accent: #0078d4;
+    out property <color> fill: dark ? #0e1014 : #f4f5f7;
+    // Aksen yang cukup terang untuk garis dan teks di atas latar gelap.
+    out property <color> accent-line: dark ? accent.brighter(0.6) : accent;
+    out property <color> text: dark ? #ffffff : #14161a;
+    out property <color> muted: dark ? #ffffff99 : #14161a99;
+    out property <color> faint: dark ? #ffffff40 : #14161a40;
+    out property <color> card: dark ? #ffffff0d : #0000000a;
+    out property <color> card-hover: dark ? #ffffff1a : #00000014;
+    out property <color> on-accent: accent.brighter(0).red * 0.3 + accent.green * 0.6 + accent.blue * 0.1 > 150 ? #000000 : #ffffff;
+}
 
 // Lengkungan cekung di sudut atas pil, supaya pil tampak menyatu dengan tepi layar.
 component Ear inherits Path {
     in property <bool> mirrored;
     viewbox-width: 1;
     viewbox-height: 1;
-    // Kotak 1x1: tepi atas penuh, sisi dekat pil penuh, dan busur cekung di antaranya.
     commands: mirrored ? "M 1 0 L 0 0 L 0 1 A 1 1 0 0 1 1 0 Z" : "M 0 0 L 1 0 L 1 1 A 1 1 0 0 0 0 0 Z";
+}
+
+component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: 18px;
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    height: 24px;
+    min-width: label.preferred-width + 18px;
+    border-radius: 12px;
+    background: Theme.card-hover;
+    label := Text { text: root.text; color: Theme.text; font-size: 11px; }
+}
+
+component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <length> size: 36px;
+    in property <bool> primary;
+    callback clicked();
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: primary ? Theme.accent : area.has-hover ? Theme.card-hover : transparent;
+    animate background { duration: 120ms; }
+    Text {
+        text: root.glyph;
+        color: root.primary ? Theme.on-accent : Theme.text;
+        font-size: root.size * 0.45;
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Satu tombol di menu atas dashboard.
+component Tab inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked();
+    height: 30px;
+    width: selected ? 92px : 36px;
+    border-radius: 15px;
+    background: selected ? Theme.accent : area.has-hover ? Theme.card-hover : transparent;
+    animate width, background { duration: 220ms; easing: ease-out; }
+    clip: true;
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        Text { text: root.glyph; color: root.selected ? Theme.on-accent : Theme.muted; font-size: 14px; vertical-alignment: center; }
+        if root.selected: Text { text: root.label; color: Theme.on-accent; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+    }
+    area := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component Island inherits Window {
@@ -21,7 +91,6 @@ export component Island inherits Window {
     in property <length> radius: 16px;
     in property <string> time: "00:00";
     in property <string> date: "";
-    in property <color> fill: #111418;
 
     // Lagu yang sedang diputar.
     in property <bool> has-song;
@@ -35,7 +104,29 @@ export component Island inherits Window {
     in property <string> position-text;
     in property <string> duration-text;
 
+    // Cuaca.
+    in property <string> weather-place;
+    in property <string> weather-temp;
+    in property <string> weather-icon;
+    in property <string> weather-desc;
+    in property <string> weather-feels;
+    in property <[string]> weather-chips;
+    in property <[HourItem]> weather-hours;
+    in property <string> weather-message: "Memuat cuaca…";
+
+    // Jadwal sholat.
+    in property <string> prayer-place;
+    in property <string> prayer-date;
+    in property <string> next-prayer;
+    in property <string> next-prayer-time;
+    in property <string> next-prayer-left;
+    in property <float> next-prayer-fraction;
+    in property <[PrayerItem]> prayers;
+
+    in-out property <int> tab: 0;
+
     callback hover-changed(bool);
+    callback tab-changed(int);
     callback play-pause();
     callback next();
     callback previous();
@@ -48,9 +139,11 @@ export component Island inherits Window {
     // 560 x 218 (dashboard) ditambah 32 px di kiri, kanan, dan bawah untuk pantulan animasi.
     width: 624px;
     height: 250px;
+    default-font-family: "Segoe UI Variable Text";
 
     private property <duration> spring: 420ms;
     private property <length> ear: root.radius * 0.5;
+    private property <bool> open: root.mode == Mode.expanded;
 
     pill := Rectangle {
         x: (parent.width - self.width) / 2;
@@ -59,129 +152,250 @@ export component Island inherits Window {
         height: root.pill-height;
         border-bottom-left-radius: root.radius;
         border-bottom-right-radius: root.radius;
-        background: root.fill;
+        background: Theme.fill;
         opacity: root.mode == Mode.hidden ? 0 : 1;
         clip: true;
 
         animate width, height, border-bottom-left-radius, border-bottom-right-radius { duration: root.spring; easing: ease-out-back; }
         animate opacity { duration: 200ms; easing: ease-out; }
 
-        // Paling bawah supaya tombol dan bar progres di atasnya tetap bisa diklik.
+        // Paling bawah supaya tombol di atasnya tetap bisa diklik.
         TouchArea {
             changed has-hover => {
                 root.hover-changed(self.has-hover);
             }
         }
 
-        // Pil kecil: lirik (atau judul lagu) saat ada lagu, jam saat tidak.
-        Text {
-            text: !root.has-song ? root.time : root.lyric != "" ? root.lyric : root.song-title;
-            width: parent.width - 28px;
-            horizontal-alignment: center;
-            overflow: elide;
-            color: white;
-            font-size: root.has-song ? 13px : 15px;
-            font-weight: 600;
+        // Pil kecil: titik aksen saat lagu diputar, lalu lirik (atau judul) atau jam.
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            alignment: center;
             opacity: root.mode == Mode.compact ? 1 : 0;
             animate opacity { duration: 150ms; }
-        }
 
-        // Dashboard saat ada lagu: judul, lirik, bar progres, dan tombol kontrol.
-        VerticalLayout {
-            padding: 22px;
-            spacing: 8px;
-            visible: root.has-song;
-            opacity: root.mode == Mode.expanded ? 1 : 0;
-            animate opacity { duration: 250ms; easing: ease-in; }
-
-            Text { text: root.song-title; color: white; font-size: 18px; font-weight: 700; overflow: elide; }
-            Text { text: root.song-artist; color: #ffffffa0; font-size: 13px; overflow: elide; }
+            if root.has-song && root.playing: Rectangle {
+                width: 6px;
+                height: 6px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 3px;
+                background: Theme.accent;
+            }
             Text {
-                text: root.lyric;
-                color: white;
-                font-size: 16px;
+                text: !root.has-song ? root.time : root.lyric != "" ? root.lyric : root.song-title;
+                color: Theme.text;
+                font-size: root.has-song ? 12.5px : 15px;
                 font-weight: 600;
                 overflow: elide;
-                min-height: 22px;
+                vertical-alignment: center;
+                max-width: 160px;
             }
-            Text { text: root.next-lyric; color: #ffffff60; font-size: 13px; overflow: elide; min-height: 18px; }
+        }
 
-            // Bar progres; bisa diklik atau digeser untuk pindah posisi.
-            bar := Rectangle {
-                height: 14px;
-                visible: root.has-progress;
-                Rectangle { y: 5px; height: 4px; border-radius: 2px; background: #ffffff30; }
-                Rectangle {
-                    x: 0;
-                    y: 5px;
-                    height: 4px;
-                    width: parent.width * clamp(seek-area.pressed ? seek-area.mouse-x / parent.width : root.progress, 0, 1);
-                    border-radius: 2px;
-                    background: white;
+        // Dashboard.
+        VerticalLayout {
+            padding: 14px;
+            padding-top: 10px;
+            spacing: 10px;
+            opacity: root.open ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: 220ms; easing: ease-in; }
+
+            // Kepala: jam dan tanggal di kiri, menu di tengah.
+            HorizontalLayout {
+                height: 32px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    width: 120px;
+                    Text { text: root.time; color: Theme.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+                    Text { text: root.date; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
                 }
-                seek-area := TouchArea {
-                    pointer-event(event) => {
-                        if event.kind == PointerEventKind.up {
-                            root.seek(clamp(self.mouse-x / bar.width, 0, 1));
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    min-width: 180px;
+                    for item[i] in [
+                        { glyph: "🎵", label: "Musik" },
+                        { glyph: "⛅", label: "Cuaca" },
+                        { glyph: "🕌", label: "Sholat" },
+                    ]: Tab {
+                        y: 1px;
+                        glyph: item.glyph;
+                        label: item.label;
+                        selected: root.tab == i;
+                        clicked => {
+                            root.tab = i;
+                            root.tab-changed(i);
+                        }
+                    }
+                }
+                Rectangle { width: 120px; }
+            }
+
+            // Halaman Musik.
+            if root.tab == 0: HorizontalLayout {
+                spacing: 12px;
+                // Sampul: gradasi warna aksen (gambar album menyusul).
+                Rectangle {
+                    width: 148px;
+                    border-radius: 18px;
+                    background: @linear-gradient(135deg, Theme.accent 0%, Theme.accent.darker(0.6) 100%);
+                    Text { text: "♪"; color: #ffffffd0; font-size: 52px; }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        if !root.has-song: VerticalLayout {
+                            alignment: center;
+                            Text { text: "Tidak ada lagu yang diputar"; color: Theme.text; font-size: 14px; font-weight: 600; horizontal-alignment: center; }
+                            Text { text: "Putar lagu di Spotify, YouTube, atau pemutar lain"; color: Theme.muted; font-size: 11px; horizontal-alignment: center; }
+                        }
+                        if root.has-song: VerticalLayout {
+                            spacing: 4px;
+                            Text { text: root.song-title; color: Theme.text; font-size: 15px; font-weight: 700; overflow: elide; }
+                            Text { text: root.song-artist; color: Theme.muted; font-size: 12px; overflow: elide; }
+                            Rectangle { height: 4px; }
+                            Text { text: root.lyric; color: Theme.accent-line; font-size: 13px; font-weight: 600; overflow: elide; min-height: 18px; }
+                            Text { text: root.next-lyric; color: Theme.faint; font-size: 11px; overflow: elide; min-height: 15px; }
+                        }
+                        if root.has-song: Rectangle {
+                            height: 12px;
+                            visible: root.has-progress;
+                            Rectangle { y: 4px; height: 4px; border-radius: 2px; background: Theme.faint; }
+                            Rectangle {
+                                x: 0;
+                                y: 4px;
+                                height: 4px;
+                                width: parent.width * clamp(seek.pressed ? seek.mouse-x / parent.width : root.progress, 0, 1);
+                                border-radius: 2px;
+                                background: Theme.accent-line;
+                            }
+                            seek := TouchArea {
+                                pointer-event(event) => {
+                                    if event.kind == PointerEventKind.up {
+                                        root.seek(clamp(self.mouse-x / self.width, 0, 1));
+                                    }
+                                }
+                            }
+                        }
+                        if root.has-song: HorizontalLayout {
+                            alignment: space-between;
+                            Text { text: root.position-text; color: Theme.muted; font-size: 10px; vertical-alignment: center; width: 40px; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                IconButton { glyph: "⏮"; size: 30px; clicked => { root.previous(); } }
+                                IconButton { glyph: root.playing ? "⏸" : "▶"; size: 30px; primary: true; clicked => { root.play-pause(); } }
+                                IconButton { glyph: "⏭"; size: 30px; clicked => { root.next(); } }
+                            }
+                            Text { text: root.duration-text; color: Theme.muted; font-size: 10px; vertical-alignment: center; horizontal-alignment: right; width: 40px; }
                         }
                     }
                 }
             }
-            HorizontalLayout {
-                visible: root.has-progress;
-                Text { text: root.position-text; color: #ffffff80; font-size: 11px; }
-                Text { text: root.duration-text; color: #ffffff80; font-size: 11px; horizontal-alignment: right; }
+
+            // Halaman Cuaca.
+            if root.tab == 1: HorizontalLayout {
+                spacing: 12px;
+                Card {
+                    width: 220px;
+                    background: @linear-gradient(150deg, Theme.accent.with-alpha(0.55) 0%, Theme.accent.with-alpha(0.12) 100%);
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 4px;
+                        Text { text: root.weather-place == "" ? root.weather-message : root.weather-place; color: Theme.text; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; overflow: elide; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { text: root.weather-icon; color: Theme.text; font-size: 34px; vertical-alignment: center; }
+                            Text { text: root.weather-temp; color: Theme.text; font-size: 34px; font-weight: 300; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: root.weather-desc; color: Theme.text; font-size: 12px; font-weight: 600; wrap: word-wrap; }
+                                Text { text: root.weather-feels; color: Theme.muted; font-size: 11px; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            for chip in root.weather-chips: Chip { text: chip; }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Text { text: "BEBERAPA JAM KE DEPAN"; color: Theme.muted; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; }
+                        HorizontalLayout {
+                            alignment: space-around;
+                            for hour in root.weather-hours: VerticalLayout {
+                                spacing: 6px;
+                                alignment: center;
+                                Text { text: hour.time; color: Theme.muted; font-size: 11px; horizontal-alignment: center; }
+                                Text { text: hour.icon; color: Theme.text; font-size: 20px; horizontal-alignment: center; }
+                                Text { text: hour.temp; color: Theme.text; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+                }
             }
 
-            HorizontalLayout {
-                alignment: center;
-                spacing: 28px;
-                for button in [
-                    { glyph: "⏮", action: 0 },
-                    { glyph: root.playing ? "⏸" : "▶", action: 1 },
-                    { glyph: "⏭", action: 2 },
-                ]: TouchArea {
-                    width: 36px;
-                    height: 30px;
-                    clicked => {
-                        if button.action == 0 { root.previous(); }
-                        else if button.action == 1 { root.play-pause(); }
-                        else { root.next(); }
+            // Halaman Sholat.
+            if root.tab == 2: HorizontalLayout {
+                spacing: 12px;
+                Card {
+                    width: 170px;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        Text { text: root.prayer-place; color: Theme.muted; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; overflow: elide; }
+                        Text { text: root.next-prayer; color: Theme.text; font-size: 13px; font-weight: 600; }
+                        Text { text: root.next-prayer-time; color: Theme.text; font-size: 34px; font-weight: 600; }
+                        // Sisa waktu sebagai garis yang makin penuh mendekati waktunya.
+                        Rectangle {
+                            height: 4px;
+                            border-radius: 2px;
+                            background: Theme.faint;
+                            Rectangle { x: 0; width: parent.width * root.next-prayer-fraction; border-radius: 2px; background: Theme.accent-line; }
+                        }
+                        Text { text: root.next-prayer-left; color: Theme.muted; font-size: 11px; }
                     }
-                    Text {
-                        text: button.glyph;
-                        color: parent.has-hover ? white : #ffffffc0;
-                        font-size: 20px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 6px;
+                        Text { text: root.prayer-date; color: Theme.muted; font-size: 10px; font-weight: 600; letter-spacing: 0.5px; }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            for item in root.prayers: Rectangle {
+                                border-radius: 14px;
+                                background: item.next ? Theme.accent : transparent;
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 6px;
+                                    Text {
+                                        text: item.name;
+                                        color: item.next ? Theme.on-accent : item.passed ? Theme.faint : Theme.muted;
+                                        font-size: 11px;
+                                        horizontal-alignment: center;
+                                    }
+                                    Text {
+                                        text: item.time;
+                                        color: item.next ? Theme.on-accent : item.passed ? Theme.faint : Theme.text;
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-
-        // Dashboard tanpa lagu: jam besar dan tanggal; halaman-halaman lain dipindah di tahap 6.
-        VerticalLayout {
-            alignment: center;
-            spacing: 4px;
-            visible: !root.has-song;
-            opacity: root.mode == Mode.expanded ? 1 : 0;
-            animate opacity { duration: 250ms; easing: ease-in; }
-
-            Text {
-                text: root.time;
-                color: white;
-                font-size: 44px;
-                font-weight: 700;
-                horizontal-alignment: center;
-            }
-            Text {
-                text: root.date;
-                color: #ffffffa0;
-                font-size: 14px;
-                horizontal-alignment: center;
-            }
-        }
-
     }
 
     Ear {
@@ -189,7 +403,7 @@ export component Island inherits Window {
         y: 0;
         width: root.ear;
         height: root.ear;
-        fill: root.fill;
+        fill: Theme.fill;
         opacity: pill.opacity;
     }
 
@@ -199,7 +413,7 @@ export component Island inherits Window {
         y: 0;
         width: root.ear;
         height: root.ear;
-        fill: root.fill;
+        fill: Theme.fill;
         opacity: pill.opacity;
     }
 }

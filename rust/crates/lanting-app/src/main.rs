@@ -13,10 +13,15 @@ use std::time::{Duration, Instant};
 use chrono::{Local, Timelike};
 use std::sync::Arc;
 
+use lanting_core::clock::SystemClock;
 use lanting_core::http::UreqClient;
 use lanting_core::island::{ContentKind, IslandOptions, IslandState, IslandStateMachine};
+use lanting_core::lang::Lang;
+use lanting_core::location::LocationService;
 use lanting_core::lyrics::{FallbackLyricsProvider, LrcLibClient, LyricsProvider, NetEaseClient};
 use lanting_core::media::MediaTracker;
+use lanting_core::prayer::{PrayerName, prayer_times};
+use lanting_core::weather::{WeatherKind, WeatherReport, WeatherService, describe};
 use slint::{ComponentHandle, PhysicalPosition, Timer, TimerMode};
 
 slint::include_modules!();
@@ -62,6 +67,8 @@ struct App {
     /// Menggerakkan bar progres sekali per detik, hanya selama dashboard terbuka dan lagu diputar.
     progress_timer: Timer,
     lyrics: Arc<dyn LyricsProvider>,
+    location: Arc<Location>,
+    weather: Arc<Weather>,
     #[cfg(windows)]
     controls: Option<smtc::Controls>,
     #[cfg(windows)]
@@ -78,6 +85,9 @@ impl App {
 
     fn show(app: &Rc<RefCell<Self>>, state: IslandState) {
         Self::schedule_media(app, Instant::now());
+        if state == IslandState::Expanded {
+            Self::refresh_page(app);
+        }
         let this = app.borrow();
         let Some(island) = this.island.upgrade() else {
             return;
@@ -201,6 +211,50 @@ impl App {
         }
     }
 
+    /// Halaman yang sedang dibuka diperbarui setiap kali dashboard terbuka atau tab berganti.
+    /// Tema juga dibaca ulang di sini, jadi perubahan tema Windows langsung terlihat saat dashboard dibuka.
+    fn refresh_page(app: &Rc<RefCell<Self>>) {
+        let this = app.borrow();
+        let Some(island) = this.island.upgrade() else {
+            return;
+        };
+        apply_theme(&island);
+        match island.get_tab() {
+            1 => {
+                if let Some(report) = this.weather.latest() {
+                    show_weather(&island, Ok(&report));
+                }
+                let (location, weather) = (Arc::clone(&this.location), Arc::clone(&this.weather));
+                std::thread::spawn(move || {
+                    let result = weather.get(&location).map_err(|e| e.to_string());
+                    let _ = slint::invoke_from_event_loop(move || {
+                        with_app(|app| {
+                            if let Some(island) = app.borrow().island.upgrade() {
+                                show_weather(&island, result.as_ref().map_err(|e| e.as_str()));
+                            }
+                        });
+                    });
+                });
+            }
+            2 => {
+                let location = Arc::clone(&this.location);
+                std::thread::spawn(move || {
+                    let place = location.get().ok();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        with_app(|app| {
+                            if let (Some(island), Some(place)) =
+                                (app.borrow().island.upgrade(), place)
+                            {
+                                show_prayers(&island, &place);
+                            }
+                        });
+                    });
+                });
+            }
+            _ => {}
+        }
+    }
+
     /// Kursor sedang berada di dalam pil (bukan telinga atau ruang transparan di sekitarnya).
     fn cursor_on_pill(&self) -> bool {
         #[cfg(windows)]
@@ -253,6 +307,13 @@ fn main() -> Result<(), slint::PlatformError> {
     let width = window.size().width as i32;
     window.set_position(PhysicalPosition::new((screen_width() - width) / 2, 0));
 
+    let http = Arc::new(UreqClient::new(env!("CARGO_PKG_VERSION")));
+    let location = Arc::new(LocationService::new(
+        Arc::clone(&http),
+        SystemClock,
+        None,
+        None,
+    ));
     let app = Rc::new(RefCell::new(App {
         island: island.as_weak(),
         machine: IslandStateMachine::new(options),
@@ -261,7 +322,9 @@ fn main() -> Result<(), slint::PlatformError> {
         media: MediaTracker::new(Instant::now()),
         media_timer: Timer::default(),
         progress_timer: Timer::default(),
-        lyrics: lyrics_provider(),
+        lyrics: lyrics_provider(Arc::clone(&http)),
+        location: Arc::clone(&location),
+        weather: Arc::new(WeatherService::new(Arc::clone(&http), SystemClock)),
         #[cfg(windows)]
         controls: None,
         #[cfg(windows)]
@@ -315,6 +378,15 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     APP.with(|cell| *cell.borrow_mut() = Some(Rc::clone(&app)));
+    island.on_tab_changed(|_| with_app(App::refresh_page));
+    // Tes: LANTING_SMOKE_TAB=0/1/2 membuka Musik, Cuaca, atau Sholat lebih dulu.
+    if let Some(tab) = std::env::var("LANTING_SMOKE_TAB")
+        .ok()
+        .and_then(|t| t.parse().ok())
+    {
+        island.set_tab(tab);
+    }
+    apply_theme(&island);
 
     #[cfg(windows)]
     {
@@ -385,8 +457,7 @@ fn with_app(f: impl FnOnce(&Rc<RefCell<App>>)) {
 }
 
 /// LRCLIB lalu NetEase, dengan 50 hasil terakhir diingat.
-fn lyrics_provider() -> Arc<dyn LyricsProvider> {
-    let http = Arc::new(UreqClient::new(env!("CARGO_PKG_VERSION")));
+fn lyrics_provider(http: Arc<UreqClient>) -> Arc<dyn LyricsProvider> {
     Arc::new(FallbackLyricsProvider::new(vec![
         Box::new(LrcLibClient::new(Arc::clone(&http))),
         Box::new(NetEaseClient::new(http)),
@@ -409,6 +480,159 @@ fn show_media(island: &Island, view: Option<&lanting_core::media::MediaView>) {
     }
 }
 
+type Location = LocationService<Arc<UreqClient>, SystemClock>;
+type Weather = WeatherService<Arc<UreqClient>, SystemClock>;
+
+fn apply_theme(island: &Island) {
+    #[cfg(windows)]
+    {
+        let (dark, [r, g, b]) = win32::theme();
+        let theme = island.global::<Theme>();
+        theme.set_dark(dark);
+        theme.set_accent(slint::Color::from_rgb_u8(r, g, b));
+    }
+}
+
+fn weather_icon(kind: WeatherKind, day: bool) -> &'static str {
+    match kind {
+        WeatherKind::Clear if day => "☀",
+        WeatherKind::Clear => "☾",
+        WeatherKind::PartlyCloudy => "⛅",
+        WeatherKind::Cloudy => "☁",
+        WeatherKind::Fog => "≋",
+        WeatherKind::Drizzle => "☂",
+        WeatherKind::Rain => "☔",
+        WeatherKind::Snow => "❄",
+        WeatherKind::Thunderstorm => "⚡",
+    }
+}
+
+fn show_weather(island: &Island, report: Result<&WeatherReport, &str>) {
+    let report = match report {
+        Ok(report) => report,
+        Err(_) if !island.get_weather_place().is_empty() => return,
+        Err(_) => {
+            island.set_weather_message("Cuaca belum bisa dimuat (cek internet)".into());
+            return;
+        }
+    };
+    island.set_weather_place(report.place.to_uppercase().into());
+    island.set_weather_temp(format!("{:.0}°", report.temperature_c).into());
+    island.set_weather_icon(weather_icon(report.kind(), report.is_day).into());
+    island.set_weather_desc(describe(report.code, Lang::Indonesian).into());
+    island.set_weather_feels(
+        report
+            .feels_like_c
+            .map(|f| format!("Terasa {f:.0}°"))
+            .unwrap_or_default()
+            .into(),
+    );
+
+    let mut chips = Vec::new();
+    if let Some(h) = report.humidity {
+        chips.push(format!("💧 {h}%"));
+    }
+    if let Some(w) = report.wind_kmh {
+        chips.push(format!("{w:.0} km/j"));
+    }
+    if let (Some(hi), Some(lo)) = (report.max_c, report.min_c) {
+        chips.push(format!("↑{hi:.0}° ↓{lo:.0}°"));
+    }
+    let chips: Vec<slint::SharedString> = chips.into_iter().map(Into::into).collect();
+    island.set_weather_chips(Rc::new(slint::VecModel::from(chips)).into());
+
+    let hours: Vec<HourItem> = report
+        .hourly
+        .iter()
+        .take(6)
+        .map(|h| HourItem {
+            time: h.time.format("%H:%M").to_string().into(),
+            icon: weather_icon(WeatherKind::from_code(h.code), h.is_day).into(),
+            temp: format!("{:.0}°", h.temperature_c).into(),
+        })
+        .collect();
+    island.set_weather_hours(Rc::new(slint::VecModel::from(hours)).into());
+}
+
+fn prayer_label(name: PrayerName) -> &'static str {
+    match name {
+        PrayerName::Imsak => "Imsak",
+        PrayerName::Subuh => "Subuh",
+        PrayerName::Terbit => "Terbit",
+        PrayerName::Dzuhur => "Dzuhur",
+        PrayerName::Ashar => "Ashar",
+        PrayerName::Maghrib => "Maghrib",
+        PrayerName::Isya => "Isya",
+    }
+}
+
+/// Jadwal hari ini memakai zona waktu laptop (zona waktu kota pilihan menyusul bersama Pengaturan).
+fn show_prayers(island: &Island, place: &lanting_core::location::GeoLocation) {
+    let now = Local::now();
+    let offset = f64::from(now.offset().local_minus_utc()) / 3600.0;
+    let today = now.date_naive();
+    let local = now.naive_local();
+    let times = prayer_times(today, place.latitude, place.longitude, offset);
+    let next = lanting_core::prayer::next_prayer(local, place.latitude, place.longitude, offset);
+    let previous = times
+        .iter()
+        .rev()
+        .find(|t| t.name.is_prayer() && t.time <= local)
+        .map(|t| t.time);
+
+    let items: Vec<PrayerItem> = times
+        .iter()
+        .map(|t| PrayerItem {
+            name: prayer_label(t.name).into(),
+            time: t.time.format("%H:%M").to_string().into(),
+            next: t.name == next.name && t.time == next.time,
+            passed: t.time <= local,
+        })
+        .collect();
+    island.set_prayers(Rc::new(slint::VecModel::from(items)).into());
+    island.set_prayer_place(place.place.to_uppercase().into());
+    island.set_prayer_date(indonesian_date(today).to_uppercase().into());
+    island.set_next_prayer(prayer_label(next.name).into());
+    island.set_next_prayer_time(next.time.format("%H:%M").to_string().into());
+
+    let left = (next.time - local).num_minutes().max(0);
+    let left_text = if left >= 60 {
+        format!("{} jam {} menit lagi", left / 60, left % 60)
+    } else {
+        format!("{left} menit lagi")
+    };
+    island.set_next_prayer_left(left_text.into());
+    let fraction = previous.map_or(0.0, |start| {
+        let total = (next.time - start).num_seconds().max(1) as f32;
+        ((local - start).num_seconds() as f32 / total).clamp(0.0, 1.0)
+    });
+    island.set_next_prayer_fraction(fraction);
+}
+
+/// "Kamis, 17 Desember".
+fn indonesian_date(date: chrono::NaiveDate) -> String {
+    use chrono::Datelike;
+    const DAYS: [&str; 7] = [
+        "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu",
+    ];
+    const MONTHS: [&str; 12] = [
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
+    ];
+    let day = DAYS[date.weekday().num_days_from_monday() as usize];
+    format!("{day}, {} {}", date.day(), MONTHS[date.month0() as usize])
+}
+
 /// 3:07
 fn minutes(duration: Duration) -> String {
     let seconds = duration.as_secs();
@@ -418,7 +642,7 @@ fn minutes(duration: Duration) -> String {
 fn update_clock(island: &Island) {
     let now = Local::now();
     island.set_time(now.format("%H:%M").to_string().into());
-    island.set_date(now.format("%d/%m/%Y").to_string().into());
+    island.set_date(indonesian_date(now.date_naive()).into());
 }
 
 /// Memperbarui jam tepat saat menit berganti, lalu menjadwalkan dirinya lagi untuk menit berikutnya.
