@@ -1,0 +1,54 @@
+name: rust
+
+# Versi Rust + Slint (migrasi, lihat issue #31). Hanya jalan bila folder rust/ berubah.
+on:
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: rust
+
+jobs:
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang Rust (stable) + rustfmt + clippy
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Cek format kode
+        run: cargo fmt --all --check
+
+      - name: Clippy (peringatan dianggap error)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tes unit
+        run: cargo test
+
+      - name: Build Release
+        run: cargo build --release
+
+      - name: Smoke test (jalankan lanting.exe sungguhan)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath target/release/lanting.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { throw "lanting.exe keluar sendiri dengan kode $($p.ExitCode)" }
+          $p.Refresh()
+          "RAM (working set): {0:N1} MB" -f ($p.WorkingSet64 / 1MB)
+          Stop-Process -Id $p.Id -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanting-rust-win-x64
+          path: rust/target/release/lanting.exe

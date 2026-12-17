@@ -1,0 +1,5 @@
+//! Logika Lanting tanpa UI. Tidak boleh bergantung pada Slint atau API Windows,
+//! supaya semuanya bisa dites dengan `cargo test` di mesin mana pun.
+
+pub mod lyrics;
+pub mod prayer;
