@@ -1,0 +1,200 @@
+// Wajah Lanting: dua mata bercahaya yang berkedip, melirik, dan berubah ekspresi.
+//
+// Rust hanya memilih ekspresinya. Kedip dan lirikan diatur di sini dengan Timer yang
+// hanya jalan selama wajah terlihat; tidak ada animasi berulang tanpa henti, jadi CPU tetap diam.
+
+export enum Expression { neutral, happy, surprised, sleepy, asleep, worried, alarm, full, charging }
+
+component Eye inherits Rectangle {
+    in property <Expression> expression;
+    in property <bool> closed;
+    in property <color> eye-color;
+    in property <bool> mirrored;
+    in property <length> gaze-x;
+    in property <length> gaze-y;
+    in property <bool> glow;
+
+    private property <bool> arc: expression == Expression.happy || expression == Expression.full || expression == Expression.charging;
+    private property <length> w: expression == Expression.surprised ? 13px : expression == Expression.sleepy ? 11px : expression == Expression.asleep || expression == Expression.worried ? 12px : 10px;
+    private property <length> h: expression == Expression.surprised ? 17px : expression == Expression.sleepy ? 4px : expression == Expression.asleep ? 2px : expression == Expression.worried ? 10px : 14px;
+    private property <length> drop: expression == Expression.sleepy ? 3px : expression == Expression.asleep ? 4px : expression == Expression.worried ? 2px : 0px;
+
+    width: 18px;
+    height: 18px;
+
+    body := Rectangle {
+        visible: !root.arc && root.expression != Expression.asleep;
+        width: root.w;
+        height: root.closed ? 1.5px : root.h;
+        x: (parent.width - self.width) / 2 + root.gaze-x;
+        y: (parent.height - self.height) / 2 + root.drop + root.gaze-y;
+        border-radius: min(self.width, self.height) / 2 * 0.8;
+        background: @linear-gradient(180deg, root.eye-color.brighter(0.25) 0%, root.eye-color 55%, root.eye-color.darker(0.15) 100%);
+        drop-shadow-blur: root.glow ? 6px : 0px;
+        drop-shadow-color: root.eye-color.with-alpha(0.8);
+        animate width, height, x, y { duration: 160ms; easing: ease-out; }
+    }
+
+    // Mata melengkung (^ ^) untuk senang, penuh, dan mengecas.
+    Path {
+        visible: root.arc;
+        x: 1px + root.gaze-x;
+        y: 2px;
+        width: 16px;
+        height: 12px;
+        viewbox-width: 16;
+        viewbox-height: 12;
+        commands: "M 2 10.5 Q 8 -1.5 14 10.5";
+        stroke: root.eye-color;
+        stroke-width: 3.4px;
+        stroke-line-cap: round;
+    }
+
+    // Tidur: mata tertutup melengkung ke bawah (‿ ‿).
+    Path {
+        visible: root.expression == Expression.asleep;
+        x: 2px;
+        y: 6px;
+        width: 14px;
+        height: 8px;
+        viewbox-width: 14;
+        viewbox-height: 8;
+        commands: "M 2 2 Q 7 8 12 2";
+        stroke: root.eye-color;
+        stroke-width: 2.6px;
+        stroke-line-cap: round;
+    }
+
+    // Cemas: alis miring naik ke arah tengah.
+    Path {
+        visible: root.expression == Expression.worried;
+        x: 2px;
+        y: -3px;
+        width: 14px;
+        height: 6px;
+        viewbox-width: 14;
+        viewbox-height: 6;
+        commands: root.mirrored ? "M 2 1.5 L 12 4.5" : "M 2 4.5 L 12 1.5";
+        stroke: root.eye-color;
+        stroke-width: 2.2px;
+        stroke-line-cap: round;
+    }
+}
+
+export component Face inherits Rectangle {
+    in property <Expression> expression;
+    in property <color> base-color: white;
+    in property <bool> glow: true;
+    // Timer hanya jalan selama wajah terlihat.
+    in property <bool> active: true;
+
+    private property <color> eye-color: expression == Expression.worried ? #f5b00b : expression == Expression.alarm ? #ef4444 : expression == Expression.full ? #34d399 : base-color;
+    private property <bool> closed;
+    private property <length> gaze-x;
+    private property <length> gaze-y;
+    private property <int> step;
+    private property <bool> pulse-dim;
+    private property <bool> can-blink: expression == Expression.neutral || expression == Expression.worried || expression == Expression.surprised || expression == Expression.alarm;
+
+    width: 44px;
+    height: 20px;
+
+    // Kedip dengan jeda yang berganti-ganti supaya tidak terasa seperti mesin.
+    Timer {
+        interval: [3100ms, 5400ms, 2700ms, 4600ms, 6000ms, 3600ms][mod(root.step, 6)];
+        running: root.active && root.can-blink;
+        triggered => {
+            root.closed = true;
+            root.step += 1;
+        }
+    }
+    Timer {
+        interval: 120ms;
+        running: root.closed;
+        triggered => {
+            root.closed = false;
+        }
+    }
+
+    // Sesekali melirik ke samping atau ke atas, lalu kembali ke tengah.
+    Timer {
+        interval: mod(root.step, 2) == 0 ? 11s : 900ms;
+        running: root.active && root.expression == Expression.neutral;
+        triggered => {
+            if root.gaze-x == 0 && root.gaze-y == 0 {
+                root.gaze-x = [4px, -4px, 0px, 3px][mod(root.step, 4)];
+                root.gaze-y = mod(root.step, 4) == 2 ? -3px : 0px;
+            } else {
+                root.gaze-x = 0;
+                root.gaze-y = 0;
+            }
+            root.step += 1;
+        }
+    }
+
+    // Baterai hampir habis: mata merah berdenyut.
+    Timer {
+        interval: 550ms;
+        running: root.active && root.expression == Expression.alarm;
+        triggered => {
+            root.pulse-dim = !root.pulse-dim;
+        }
+    }
+
+    eyes := Rectangle {
+        opacity: root.expression == Expression.alarm && root.pulse-dim ? 0.45 : 1;
+        animate opacity { duration: 500ms; easing: ease-in-out; }
+        Eye {
+            x: root.width / 2 - 11px - self.width / 2;
+            y: (root.height - self.height) / 2;
+            expression: root.expression;
+            closed: root.closed;
+            eye-color: root.eye-color;
+            gaze-x: root.expression == Expression.neutral ? root.gaze-x : 0;
+            gaze-y: root.expression == Expression.neutral ? root.gaze-y : 0;
+            glow: root.glow;
+        }
+        Eye {
+            x: root.width / 2 + 11px - self.width / 2;
+            y: (root.height - self.height) / 2;
+            mirrored: true;
+            expression: root.expression;
+            closed: root.closed;
+            eye-color: root.eye-color;
+            gaze-x: root.expression == Expression.neutral ? root.gaze-x : 0;
+            gaze-y: root.expression == Expression.neutral ? root.gaze-y : 0;
+            glow: root.glow;
+        }
+    }
+
+    // Pipi merona saat senang.
+    for side in [-1, 1]: Rectangle {
+        visible: root.expression == Expression.happy || root.expression == Expression.full || root.expression == Expression.charging;
+        width: 6px;
+        height: 3px;
+        border-radius: 1.5px;
+        x: root.width / 2 + side * 14px - self.width / 2;
+        y: root.height - 3px;
+        background: #ff7a9a8c;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: #ff7a9a66;
+    }
+
+    Text {
+        visible: root.expression == Expression.charging;
+        x: root.width - 6px;
+        y: -2px;
+        text: "⚡";
+        color: #f5b00b;
+        font-size: 10px;
+    }
+    Text {
+        visible: root.expression == Expression.asleep;
+        x: root.width - 4px;
+        y: -4px;
+        text: "z";
+        color: root.base-color.with-alpha(0.7);
+        font-size: 11px;
+        font-weight: 700;
+    }
+}

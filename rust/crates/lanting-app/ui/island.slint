@@ -3,6 +3,9 @@
 // Window-nya selalu seukuran pil terbesar (ditambah ruang pantulan); yang berubah hanya ukuran pil di dalamnya.
 // Bagian transparan di luar pil tidak menangkap klik, karena Rust membatasi daerah window (SetWindowRgn).
 
+import { Face, Expression } from "face.slint";
+export { Expression }
+
 export enum Mode { hidden, compact, peek, expanded, notification }
 
 export struct HourItem { time: string, icon: string, temp: string }
@@ -125,6 +128,11 @@ export component Island inherits Window {
 
     in-out property <int> tab: 0;
 
+    // Wajah: Rust memilih ekspresinya.
+    in property <Expression> expression;
+    // Pil kecil tanpa lagu bergantian: wajah 8 detik, jam 4 detik.
+    private property <bool> show-face: true;
+
     callback hover-changed(bool);
     callback tab-changed(int);
     callback play-pause();
@@ -166,6 +174,14 @@ export component Island inherits Window {
             }
         }
 
+        Timer {
+            interval: root.show-face ? 8s : 4s;
+            running: root.mode == Mode.compact && !root.has-song;
+            triggered => {
+                root.show-face = !root.show-face;
+            }
+        }
+
         // Pil kecil: titik aksen saat lagu diputar, lalu lirik (atau judul) atau jam.
         HorizontalLayout {
             padding-left: 16px;
@@ -182,7 +198,14 @@ export component Island inherits Window {
                 border-radius: 3px;
                 background: Theme.accent;
             }
-            Text {
+            if !root.has-song && root.show-face: Face {
+                y: (parent.height - self.height) / 2;
+                expression: root.expression;
+                base-color: Theme.text;
+                glow: Theme.dark;
+                active: root.mode == Mode.compact;
+            }
+            if root.has-song || !root.show-face: Text {
                 text: !root.has-song ? root.time : root.lyric != "" ? root.lyric : root.song-title;
                 color: Theme.text;
                 font-size: root.has-song ? 12.5px : 15px;
@@ -208,7 +231,7 @@ export component Island inherits Window {
                 spacing: 8px;
                 HorizontalLayout {
                     spacing: 6px;
-                    width: 120px;
+                    width: 168px;
                     Text { text: root.time; color: Theme.text; font-size: 15px; font-weight: 700; vertical-alignment: center; }
                     Text { text: root.date; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
                 }
@@ -231,7 +254,7 @@ export component Island inherits Window {
                         }
                     }
                 }
-                Rectangle { width: 120px; }
+                Rectangle { width: 168px; }
             }
 
             // Halaman Musik.

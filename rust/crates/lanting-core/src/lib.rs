@@ -2,6 +2,7 @@
 //! supaya semuanya bisa dites dengan `cargo test` di mesin mana pun.
 
 pub mod clock;
+pub mod face;
 pub mod http;
 pub mod island;
 pub mod lang;
