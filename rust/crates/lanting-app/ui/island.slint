@@ -23,7 +23,23 @@ export component Island inherits Window {
     in property <string> date: "";
     in property <color> fill: #111418;
 
+    // Lagu yang sedang diputar.
+    in property <bool> has-song;
+    in property <string> song-title;
+    in property <string> song-artist;
+    in property <bool> playing;
+    in property <string> lyric;
+    in property <string> next-lyric;
+    in property <float> progress;
+    in property <bool> has-progress;
+    in property <string> position-text;
+    in property <string> duration-text;
+
     callback hover-changed(bool);
+    callback play-pause();
+    callback next();
+    callback previous();
+    callback seek(float);
 
     title: "Lanting";
     no-frame: true;
@@ -50,20 +66,104 @@ export component Island inherits Window {
         animate width, height, border-bottom-left-radius, border-bottom-right-radius { duration: root.spring; easing: ease-out-back; }
         animate opacity { duration: 200ms; easing: ease-out; }
 
-        // Pil kecil: jam.
+        // Paling bawah supaya tombol dan bar progres di atasnya tetap bisa diklik.
+        TouchArea {
+            changed has-hover => {
+                root.hover-changed(self.has-hover);
+            }
+        }
+
+        // Pil kecil: lirik (atau judul lagu) saat ada lagu, jam saat tidak.
         Text {
-            text: root.time;
+            text: !root.has-song ? root.time : root.lyric != "" ? root.lyric : root.song-title;
+            width: parent.width - 28px;
+            horizontal-alignment: center;
+            overflow: elide;
             color: white;
-            font-size: 15px;
+            font-size: root.has-song ? 13px : 15px;
             font-weight: 600;
             opacity: root.mode == Mode.compact ? 1 : 0;
             animate opacity { duration: 150ms; }
         }
 
-        // Dashboard: sementara jam besar dan tanggal; halaman-halamannya dipindah di tahap 6.
+        // Dashboard saat ada lagu: judul, lirik, bar progres, dan tombol kontrol.
+        VerticalLayout {
+            padding: 22px;
+            spacing: 8px;
+            visible: root.has-song;
+            opacity: root.mode == Mode.expanded ? 1 : 0;
+            animate opacity { duration: 250ms; easing: ease-in; }
+
+            Text { text: root.song-title; color: white; font-size: 18px; font-weight: 700; overflow: elide; }
+            Text { text: root.song-artist; color: #ffffffa0; font-size: 13px; overflow: elide; }
+            Text {
+                text: root.lyric;
+                color: white;
+                font-size: 16px;
+                font-weight: 600;
+                overflow: elide;
+                min-height: 22px;
+            }
+            Text { text: root.next-lyric; color: #ffffff60; font-size: 13px; overflow: elide; min-height: 18px; }
+
+            // Bar progres; bisa diklik atau digeser untuk pindah posisi.
+            bar := Rectangle {
+                height: 14px;
+                visible: root.has-progress;
+                Rectangle { y: 5px; height: 4px; border-radius: 2px; background: #ffffff30; }
+                Rectangle {
+                    x: 0;
+                    y: 5px;
+                    height: 4px;
+                    width: parent.width * clamp(seek-area.pressed ? seek-area.mouse-x / parent.width : root.progress, 0, 1);
+                    border-radius: 2px;
+                    background: white;
+                }
+                seek-area := TouchArea {
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.up {
+                            root.seek(clamp(self.mouse-x / bar.width, 0, 1));
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                visible: root.has-progress;
+                Text { text: root.position-text; color: #ffffff80; font-size: 11px; }
+                Text { text: root.duration-text; color: #ffffff80; font-size: 11px; horizontal-alignment: right; }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 28px;
+                for button in [
+                    { glyph: "⏮", action: 0 },
+                    { glyph: root.playing ? "⏸" : "▶", action: 1 },
+                    { glyph: "⏭", action: 2 },
+                ]: TouchArea {
+                    width: 36px;
+                    height: 30px;
+                    clicked => {
+                        if button.action == 0 { root.previous(); }
+                        else if button.action == 1 { root.play-pause(); }
+                        else { root.next(); }
+                    }
+                    Text {
+                        text: button.glyph;
+                        color: parent.has-hover ? white : #ffffffc0;
+                        font-size: 20px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Dashboard tanpa lagu: jam besar dan tanggal; halaman-halaman lain dipindah di tahap 6.
         VerticalLayout {
             alignment: center;
             spacing: 4px;
+            visible: !root.has-song;
             opacity: root.mode == Mode.expanded ? 1 : 0;
             animate opacity { duration: 250ms; easing: ease-in; }
 
@@ -82,11 +182,6 @@ export component Island inherits Window {
             }
         }
 
-        TouchArea {
-            changed has-hover => {
-                root.hover-changed(self.has-hover);
-            }
-        }
     }
 
     Ear {
