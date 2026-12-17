@@ -268,3 +268,43 @@ fn is_desktop(hwnd: HWND) -> bool {
     let name = String::from_utf16_lossy(&name[..len.max(0) as usize]);
     name == "Progman" || name == "WorkerW"
 }
+
+/// Tema Windows untuk aplikasi: gelap atau terang, dan warna aksen (RGB).
+pub fn theme() -> (bool, [u8; 3]) {
+    let light = read_dword(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    );
+    // AccentColor disimpan sebagai 0xAABBGGRR.
+    let accent = read_dword(r"Software\Microsoft\Windows\DWM", "AccentColor")
+        .map(|c| {
+            [
+                (c & 0xFF) as u8,
+                ((c >> 8) & 0xFF) as u8,
+                ((c >> 16) & 0xFF) as u8,
+            ]
+        })
+        .unwrap_or([0x00, 0x78, 0xD4]);
+    (light != Some(1), accent)
+}
+
+fn read_dword(key: &str, value: &str) -> Option<u32> {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (key, value) = (wide(key), wide(value));
+    let mut data = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: buffer lokal dengan ukuran yang benar; string diakhiri nol.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&mut data as *mut u32).cast(),
+            &mut size,
+        )
+    };
+    (status == 0).then_some(data)
+}
