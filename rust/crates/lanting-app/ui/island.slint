@@ -1,0 +1,27 @@
+// Pil Lanting dalam bentuk paling dasar: jam di pil hitam yang menempel di tepi atas layar.
+// Tahap berikutnya (lihat issue #31) menambah animasi, hover, dan dashboard.
+
+export component Island inherits Window {
+    in property <string> time: "00:00";
+
+    title: "Lanting";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 200px;
+    height: 36px;
+
+    Rectangle {
+        // Hanya sudut bawah yang membulat, karena pil menempel di tepi atas.
+        border-bottom-left-radius: 18px;
+        border-bottom-right-radius: 18px;
+        background: #111418;
+
+        Text {
+            text: root.time;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+        }
+    }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "lanting-app"
+description = "Lanting: Dynamic Island untuk Windows 11 (versi Rust + Slint)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lanting"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+slint = { version = "1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+slint-build = "1"

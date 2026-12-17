@@ -1,0 +1,9 @@
+[package]
+name = "lanting-core"
+description = "Logika Lanting tanpa UI: lirik, jadwal sholat, state island."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
