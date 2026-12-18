@@ -28,9 +28,10 @@ pub enum Notice {
 impl Notice {
     pub fn duration(&self) -> Duration {
         match self {
-            Notice::Charger { .. } => Duration::from_secs(3),
-            Notice::BatteryLow { .. } => Duration::from_secs(5),
-            Notice::BatteryCritical { .. } | Notice::Prayer { .. } => Duration::from_secs(8),
+            Notice::Charger { .. } => Duration::from_secs(4),
+            Notice::BatteryLow { .. } => Duration::from_secs(6),
+            Notice::BatteryCritical { .. } => Duration::from_secs(10),
+            Notice::Prayer { .. } => Duration::from_secs(15),
         }
     }
 }
@@ -72,6 +73,20 @@ impl NoticeQueue {
             changed = true;
         }
         changed
+    }
+
+    /// Menahan notifikasi yang sedang tampil sampai paling cepat `until` (misalnya selama kursor di atasnya).
+    pub fn extend(&mut self, until: Instant) {
+        if let Some((_, end)) = &mut self.current {
+            *end = (*end).max(until);
+        }
+    }
+
+    /// Menutup notifikasi yang sedang tampil (diklik). Mengembalikan notifikasi itu.
+    pub fn dismiss(&mut self, now: Instant) -> Option<Notice> {
+        let (notice, _) = self.current.take()?;
+        self.advance(now);
+        Some(notice)
     }
 
     fn advance(&mut self, now: Instant) {
@@ -176,9 +191,9 @@ mod tests {
             },
             t
         ));
-        assert_eq!(q.next_deadline(), Some(t + Duration::from_secs(5)));
-        assert!(!q.tick(t + Duration::from_secs(4)));
-        assert!(q.tick(t + Duration::from_secs(5)));
+        assert_eq!(q.next_deadline(), Some(t + Duration::from_secs(6)));
+        assert!(!q.tick(t + Duration::from_secs(5)));
+        assert!(q.tick(t + Duration::from_secs(6)));
         assert_eq!(
             q.current(),
             Some(&Notice::Charger {
@@ -186,9 +201,27 @@ mod tests {
                 percent: 20
             })
         );
-        assert!(q.tick(t + Duration::from_secs(9)));
+        assert!(q.tick(t + Duration::from_secs(10)));
         assert_eq!(q.current(), None);
         assert_eq!(q.next_deadline(), None);
+    }
+
+    #[test]
+    fn hover_holds_and_click_dismisses() {
+        let t = Instant::now();
+        let mut q = NoticeQueue::default();
+        q.push(Notice::BatteryLow { percent: 20 }, t);
+        q.extend(t + Duration::from_secs(30));
+        assert!(!q.tick(t + Duration::from_secs(10)), "held while hovered");
+        q.extend(t + Duration::from_secs(1));
+        assert_eq!(
+            q.next_deadline(),
+            Some(t + Duration::from_secs(30)),
+            "extend never shortens"
+        );
+        assert_eq!(q.dismiss(t), Some(Notice::BatteryLow { percent: 20 }));
+        assert_eq!(q.current(), None);
+        assert_eq!(q.dismiss(t), None);
     }
 
     #[test]

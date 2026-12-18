@@ -274,7 +274,16 @@ impl App {
                     at.saturating_duration_since(now),
                     move || {
                         if let Some(app) = weak.upgrade() {
-                            let changed = app.borrow_mut().notices.tick(Instant::now());
+                            let now = Instant::now();
+                            // Kursor di atas notifikasi: tahan dulu supaya sempat dibaca atau diklik.
+                            if app.borrow().cursor_on_pill() {
+                                app.borrow_mut()
+                                    .notices
+                                    .extend(now + Duration::from_millis(1500));
+                                Self::notice_changed(&app);
+                                return;
+                            }
+                            let changed = app.borrow_mut().notices.tick(now);
                             if changed {
                                 Self::notice_changed(&app);
                             }
@@ -531,6 +540,23 @@ fn main() -> Result<(), slint::PlatformError> {
     App::show(&app, initial);
 
     let weak = Rc::downgrade(&app);
+    // Notifikasi diklik: tutup; untuk waktu sholat, langsung buka halaman Sholat.
+    island.on_pill_clicked(|| {
+        with_app(|app| {
+            let dismissed = app.borrow_mut().notices.dismiss(Instant::now());
+            let Some(notice) = dismissed else { return };
+            if matches!(notice, Notice::Prayer { .. })
+                && let Some(island) = app.borrow().island.upgrade()
+            {
+                island.set_tab(2);
+            }
+            // Kursor masih di atas pil, jadi setelah notifikasi hilang dashboard langsung terbuka.
+            let changed = app.borrow_mut().machine.pointer_entered(Instant::now());
+            App::apply(app, changed);
+            App::notice_changed(app);
+        });
+    });
+
     island.on_hover_changed(move |over| {
         if let Some(app) = weak.upgrade() {
             // Windows kadang mengirim "mouse keluar" saat daerah window berubah, padahal kursor masih di atas pil.
@@ -826,37 +852,48 @@ fn show_prayers(island: &Island, place: &lanting_core::location::GeoLocation) {
 }
 
 fn show_notice(island: &Island, notice: &Notice) {
-    let (icon, title, detail, tint) = match notice {
+    let green = slint::Color::from_rgb_u8(0x34, 0xd3, 0x99);
+    let amber = slint::Color::from_rgb_u8(0xf5, 0xb0, 0x0b);
+    let red = slint::Color::from_rgb_u8(0xef, 0x44, 0x44);
+    let gray = slint::Color::from_rgb_u8(0xa1, 0xa8, 0xb3);
+    let mut level = 1.0;
+    let (icon, title, detail, tint) = match *notice {
         Notice::Charger {
             plugged: true,
             percent,
         } => (
-            "⚡",
+            "bolt",
             "Mengecas".to_string(),
             format!("Baterai {percent}%"),
-            slint::Color::from_rgb_u8(0x34, 0xd3, 0x99),
+            green,
         ),
         Notice::Charger {
             plugged: false,
             percent,
         } => (
-            "🔌",
+            "plug",
             "Charger dicabut".to_string(),
             format!("Baterai {percent}%"),
-            slint::Color::from_rgb_u8(0x9c, 0xa3, 0xaf),
+            gray,
         ),
-        Notice::BatteryLow { percent } => (
-            "🪫",
-            "Baterai lemah".to_string(),
-            format!("Tinggal {percent}%, colok charger"),
-            slint::Color::from_rgb_u8(0xf5, 0xb0, 0x0b),
-        ),
-        Notice::BatteryCritical { percent } => (
-            "🪫",
-            "Baterai hampir habis".to_string(),
-            format!("Tinggal {percent}%, segera colok charger"),
-            slint::Color::from_rgb_u8(0xef, 0x44, 0x44),
-        ),
+        Notice::BatteryLow { percent } => {
+            level = f32::from(percent) / 100.0;
+            (
+                "battery",
+                "Baterai lemah".to_string(),
+                format!("Tinggal {percent}%, colok charger"),
+                amber,
+            )
+        }
+        Notice::BatteryCritical { percent } => {
+            level = f32::from(percent) / 100.0;
+            (
+                "battery",
+                "Baterai hampir habis".to_string(),
+                format!("Tinggal {percent}%, segera colok charger"),
+                red,
+            )
+        }
         Notice::Prayer { name, time } => {
             let place = island.get_prayer_place().to_string();
             let when = time.format("%H:%M").to_string();
@@ -866,14 +903,15 @@ fn show_notice(island: &Island, notice: &Notice) {
                 format!("{when} · {}", title_case(&place))
             };
             (
-                "🕌",
-                format!("Waktu {}", prayer_label(*name)),
-                detail,
-                island.global::<Theme>().get_accent(),
+                "prayer",
+                format!("Waktu {}", prayer_label(name)),
+                format!("{detail} · klik untuk jadwal"),
+                slint::Color::from_rgb_u8(0xf2, 0xc9, 0x4c),
             )
         }
     };
     island.set_notice_icon(icon.into());
+    island.set_notice_level(level);
     island.set_notice_title(title.into());
     island.set_notice_detail(detail.into());
     island.set_notice_tint(tint);
