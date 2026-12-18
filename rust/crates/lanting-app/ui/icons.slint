@@ -1,0 +1,93 @@
+// Ikon Lanting, digambar sendiri dengan gaya yang sama: garis membulat ditambah isi tipis (duotone).
+// Semua digambar di kotak 24x24 lalu diskalakan ke `size`.
+
+component Glyph inherits Path {
+    in property <color> tint;
+    in property <bool> solid;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 100%;
+    height: 100%;
+    stroke: tint;
+    stroke-width: self.width / 12.5;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: solid ? tint : tint.with-alpha(0.22);
+}
+
+export component Icon inherits Rectangle {
+    // prayer, music, weather, bolt, plug, battery
+    in property <string> name;
+    in property <color> tint: white;
+    // Isi baterai, 0..1.
+    in property <float> level: 1;
+    in property <length> size: 20px;
+    width: size;
+    height: size;
+
+    // Sholat: bulan sabit dengan bintang kecil.
+    if root.name == "prayer": Rectangle {
+        Glyph { tint: root.tint; commands: "M 14.5 3.2 A 9 9 0 1 0 20.8 15.6 A 7.2 7.2 0 0 1 14.5 3.2 Z"; }
+        Glyph {
+            tint: root.tint;
+            solid: true;
+            stroke-width: 0;
+            commands: "M 18.2 3.6 L 19 5.6 L 21 6.4 L 19 7.2 L 18.2 9.2 L 17.4 7.2 L 15.4 6.4 L 17.4 5.6 Z";
+        }
+    }
+
+    // Musik: dua not bersambung.
+    if root.name == "music": Rectangle {
+        Glyph { tint: root.tint; fill: transparent; commands: "M 9 17.5 V 5.5 L 19.5 3.5 V 15.5 M 9 9.5 L 19.5 7.5"; }
+        Glyph { tint: root.tint; commands: "M 9 17.5 A 2.8 2.8 0 1 1 3.4 17.5 A 2.8 2.8 0 1 1 9 17.5 Z M 19.5 15.5 A 2.8 2.8 0 1 1 13.9 15.5 A 2.8 2.8 0 1 1 19.5 15.5 Z"; }
+    }
+
+    // Cuaca: matahari mengintip di balik awan.
+    if root.name == "weather": Rectangle {
+        Glyph { tint: root.tint; fill: transparent; commands: "M 9 2.5 V 3.6 M 3.2 8.3 H 4.3 M 4.9 4.2 L 5.7 5 M 13.1 4.2 L 12.3 5"; }
+        Glyph { tint: root.tint; commands: "M 12.6 9.6 A 4 4 0 1 0 6 11.6"; fill: transparent; }
+        Glyph { tint: root.tint; commands: "M 7.5 20.5 H 17 A 4 4 0 0 0 17.4 12.5 A 5.4 5.4 0 0 0 7.2 13.6 A 3.5 3.5 0 0 0 7.5 20.5 Z"; }
+    }
+
+    // Petir: mengecas.
+    if root.name == "bolt": Glyph {
+        tint: root.tint;
+        commands: "M 13.4 2.5 L 5 13.6 H 11.2 L 10.4 21.5 L 19 10.2 H 12.8 Z";
+    }
+
+    // Steker: charger dicabut.
+    if root.name == "plug": Glyph {
+        tint: root.tint;
+        commands: "M 9 2.8 V 7 M 15 2.8 V 7 M 6.2 7 H 17.8 V 10.6 A 5.8 5.8 0 0 1 6.2 10.6 Z M 12 16.4 V 21.2";
+    }
+
+    // Baterai dengan isi sesuai persen.
+    if root.name == "battery": Rectangle {
+        Rectangle {
+            x: parent.width * 2 / 24;
+            y: parent.height * 6.5 / 24;
+            width: parent.width * 17 / 24;
+            height: parent.height * 11 / 24;
+            border-radius: parent.width * 3 / 24;
+            border-width: parent.width / 12.5;
+            border-color: root.tint;
+            background: root.tint.with-alpha(0.12);
+            Rectangle {
+                x: parent.width * 0.16;
+                y: parent.height * 0.25;
+                width: (parent.width * 0.68) * max(root.level, 0.08);
+                height: parent.height * 0.5;
+                border-radius: 1.5px;
+                background: root.tint;
+            }
+        }
+        Rectangle {
+            x: parent.width * 19.8 / 24;
+            y: parent.height * 10 / 24;
+            width: parent.width * 2.2 / 24;
+            height: parent.height * 4 / 24;
+            border-radius: parent.width * 1 / 24;
+            background: root.tint;
+        }
+    }
+}

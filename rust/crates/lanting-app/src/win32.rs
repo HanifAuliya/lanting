@@ -342,3 +342,59 @@ pub fn idle_time() -> std::time::Duration {
     let now = unsafe { GetTickCount() };
     std::time::Duration::from_millis(u64::from(now.wrapping_sub(info.dwTime)))
 }
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "Lanting";
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(Some(0)).collect()
+}
+
+/// "Mulai bersama Windows": ada nilai `Lanting` di kunci Run milik pengguna (sama dengan yang ditulis installer).
+pub fn autostart_enabled() -> bool {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    let (key, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    let mut size = 0u32;
+    // SAFETY: hanya menanyakan ukuran; string diakhiri nol.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    };
+    status == 0
+}
+
+pub fn set_autostart(enable: bool) {
+    use windows_sys::Win32::System::Registry::{
+        HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW,
+    };
+    let (key, value) = (wide(RUN_KEY), wide(RUN_VALUE));
+    if enable {
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let data = wide(&format!("\"{}\"", exe.display()));
+        // SAFETY: data adalah string UTF-16 diakhiri nol dengan ukuran dalam byte.
+        unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                value.as_ptr(),
+                REG_SZ,
+                data.as_ptr().cast(),
+                (data.len() * 2) as u32,
+            );
+        }
+    } else {
+        // SAFETY: string diakhiri nol.
+        unsafe {
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr());
+        }
+    }
+}

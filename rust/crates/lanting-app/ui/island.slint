@@ -4,6 +4,7 @@
 // Bagian transparan di luar pil tidak menangkap klik, karena Rust membatasi daerah window (SetWindowRgn).
 
 import { Face, Expression } from "face.slint";
+import { Icon } from "icons.slint";
 export { Expression }
 
 export enum Mode { hidden, compact, peek, expanded, notification }
@@ -81,7 +82,7 @@ component Tab inherits Rectangle {
     row := HorizontalLayout {
         alignment: center;
         spacing: 6px;
-        Text { text: root.glyph; color: root.selected ? Theme.on-accent : Theme.muted; font-size: 14px; vertical-alignment: center; }
+        Icon { y: (parent.height - self.height) / 2; name: root.glyph; tint: root.selected ? Theme.on-accent : Theme.muted; size: 16px; }
         if root.selected: Text { text: root.label; color: Theme.on-accent; font-size: 12px; font-weight: 600; vertical-alignment: center; }
     }
     area := TouchArea { clicked => { root.clicked(); } }
@@ -128,12 +129,21 @@ export component Island inherits Window {
 
     in-out property <int> tab: 0;
 
+    // Notifikasi sementara (pil sedang).
+    // Nama ikon dari icons.slint, dan isi baterai (0..1) untuk ikon baterai.
+    in property <string> notice-icon;
+    in property <float> notice-level: 1;
+    in property <string> notice-title;
+    in property <string> notice-detail;
+    in property <color> notice-tint: Theme.accent;
+
     // Wajah: Rust memilih ekspresinya.
     in property <Expression> expression;
     // Pil kecil tanpa lagu bergantian: wajah 8 detik, jam 4 detik.
     private property <bool> show-face: true;
 
     callback hover-changed(bool);
+    callback pill-clicked();
     callback tab-changed(int);
     callback play-pause();
     callback next();
@@ -169,8 +179,14 @@ export component Island inherits Window {
 
         // Paling bawah supaya tombol di atasnya tetap bisa diklik.
         TouchArea {
+            mouse-cursor: root.mode == Mode.notification ? MouseCursor.pointer : MouseCursor.default;
             changed has-hover => {
                 root.hover-changed(self.has-hover);
+            }
+            clicked => {
+                if root.mode == Mode.notification {
+                    root.pill-clicked();
+                }
             }
         }
 
@@ -216,6 +232,34 @@ export component Island inherits Window {
             }
         }
 
+        // Notifikasi: lencana ikon berwarna, judul, dan keterangan.
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 18px;
+            spacing: 12px;
+            opacity: root.mode == Mode.notification ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: 180ms; easing: ease-out; }
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 20px;
+                background: @linear-gradient(145deg, root.notice-tint.with-alpha(0.38) 0%, root.notice-tint.with-alpha(0.12) 100%);
+                border-width: 1px;
+                border-color: root.notice-tint.with-alpha(0.35);
+                drop-shadow-blur: 10px;
+                drop-shadow-color: root.notice-tint.with-alpha(0.35);
+                Icon { name: root.notice-icon; tint: root.notice-tint.brighter(0.15); level: root.notice-level; size: 22px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 1px;
+                Text { text: root.notice-title; color: Theme.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                Text { text: root.notice-detail; color: Theme.muted; font-size: 11.5px; overflow: elide; }
+            }
+        }
+
         // Dashboard.
         VerticalLayout {
             padding: 14px;
@@ -240,9 +284,9 @@ export component Island inherits Window {
                     spacing: 4px;
                     min-width: 180px;
                     for item[i] in [
-                        { glyph: "🎵", label: "Musik" },
-                        { glyph: "⛅", label: "Cuaca" },
-                        { glyph: "🕌", label: "Sholat" },
+                        { glyph: "music", label: "Musik" },
+                        { glyph: "weather", label: "Cuaca" },
+                        { glyph: "prayer", label: "Sholat" },
                     ]: Tab {
                         y: 1px;
                         glyph: item.glyph;
